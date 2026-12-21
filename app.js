@@ -1,6 +1,6 @@
 /* ===== DATOS DEL NEGOCIO: cambia solo esto ===== */
 const NEGOCIO = {
-  nombre: 'Tu marca',          // la última palabra sale en rojo
+  nombre: 'Poor Man.hu',          // la última palabra sale en rojo
   whatsapp: '',                // solo números, con prefijo de país. Ej: 34600000000
   direccion: 'Dirección pendiente',
   horario: 'Horario pendiente',
