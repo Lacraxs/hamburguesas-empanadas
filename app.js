@@ -52,11 +52,22 @@ const boton = (p, cls, t) => sePide(p) ? `<button class="${cls}" data-add="${esc
 function carta() {
   $('[data-cards]').innerHTML = PLATOS.filter(p => filtro === 'todo' || p.tipo === filtro).map((p, i) => `
     <article class="card" style="animation-delay:${i * .07}s"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt="">
-    <h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', '+')}</footer></article>`).join('');
+    <h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>')}</footer></article>`).join('');
 }
 $$('.tabs button').forEach(b => b.onclick = () => {
   $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); filtro = b.dataset.f; carta();
 });
+/* al añadir, la foto del plato vuela hasta la cesta */
+function salta() { const c = $('.cart-btn'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+function vuela(p, b) {
+  if (quieto) return salta();
+  const d = ($('.card>img', b.closest('.card') || b) || $('.dish img', b.closest('.slide') || b) || b).getBoundingClientRect(), c = $('.cart-btn').getBoundingClientRect();
+  const l = Math.min(170, Math.max(110, d.height)), x = d.left + d.width / 2 - l / 2, y = d.top + d.height / 2 - l / 2, dx = c.left + c.width / 2 - l / 2 - x, dy = c.top + c.height / 2 - l / 2 - y;
+  const i = Object.assign(new Image(), { src: foto(p), alt: '', className: 'vuela' + (p.foto ? ' ph' : '') });
+  i.style.cssText = `left:${x}px;top:${y}px;width:${l}px;height:${l}px`; document.body.append(i);
+  const a = i.animate([{ transform: 'scale(.8)', opacity: .5 }, { transform: 'translateY(-34px) scale(1.08)', opacity: 1, offset: .28, easing: 'cubic-bezier(.55,0,.75,.6)' }, { transform: `translate(${dx}px,${dy}px) scale(.16) rotate(25deg)`, opacity: .9 }], { duration: 850, easing: 'ease-out' });
+  a.onfinish = a.oncancel = () => { i.remove(); salta(); };
+}
 /* carruseles infinitos con arrastre */
 function carrusel(el, items, alCambiar) {
   const track = $('.track', el); let n = 1, pos = 0, idx = 0, raf = 0, x0 = null, libre = true;
@@ -170,7 +181,7 @@ document.addEventListener('click', e => {
     if (!p || !sePide(p)) return toast((p ? p.nombre : 'Este plato') + ': ahora no está disponible');
     if ((pedido[p.id] || 0) >= quedan(p)) return toast('No quedan más unidades de ' + p.nombre);
     pedido[p.id] = (pedido[p.id] || 0) + 1; pintaPedido(); toast('Añadido: ' + p.nombre);
-    const c = $('.cart-btn'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
+    vuela(p, a);
   }
   if (q) { const { q: id, n } = q.dataset; pedido[id] += +n; pintaPedido(); ($(`[data-q="${CSS.escape(id)}"][data-n="${n}"]`) || $('[data-close-cart]')).focus(); }
   if (e.target.closest('[data-open-cart]')) dlg.showModal();
