@@ -163,7 +163,7 @@ const filtrados = () => { const q = P.q.trim().toLowerCase(); return pedidos().f
 function lista() {
   if (!$('#pn-lista')) return; const O = pedidos(), L = filtrados();
   $('#pn-tabs').innerHTML = GR.map(([k, t, f]) => `<button data-a="est" data-id="${k}" aria-pressed="${P.est === k}">${t}<b>${O.filter(f).length}</b></button>`).join('');
-  $('#pn-lista').innerHTML = L.length ? L.map(filaP).join('') : O.length ? vacio('pedidos', 'Nada por aquí', 'No hay pedidos que coincidan.') : vacio('pedidos', 'Todavía no hay pedidos', 'Cuando alguien pida, aparecerá aquí con la hora, los platos y el total.');
+  $('#pn-lista').innerHTML = L.length ? L.map(o => `<div class="pn-linea">${filaP(o)}<button class="pn-borra" data-a="borrapedido" data-id="${esc(o.c)}" data-seguro="1" aria-label="Borrar pedido ${esc(o.c)}">Borrar</button></div>`).join('') : O.length ? vacio('pedidos', 'Nada por aquí', 'No hay pedidos que coincidan.') : vacio('pedidos', 'Todavía no hay pedidos', 'Cuando alguien pida, aparecerá aquí con la hora, los platos y el total.');
 }
 
 /* ---------- pintar ---------- */
@@ -206,7 +206,7 @@ function verPedido(c) {
   abre(hcab(esc(o.c)) + `<p class="pn-est">${pill(est(o), COL[o.estado])}${o.prueba ? pill('Prueba', 'gris') : ''}<span>${dia(o.t)}, ${hora(o.t)}</span></p>
     <ul class="pn-items">${o.items.map(i => `<li><span>${i.q | 0} x ${esc(i.n)}</span><b>${eur(i.q * i.e)}</b></li>`).join('')}<li class="t"><span>Total</span><b>${eur(o.total)}</b></li></ul>
     <dl><dt>Cliente</dt><dd>${esc(o.nombre)}</dd><dt>Teléfono</dt><dd>${esc(o.tel)}</dd>${o.email ? `<dt>Cuenta</dt><dd>${esc(o.email)}</dd>` : ''}${PAGOS[o.pago] ? `<dt>Pago</dt><dd class="pn-cobro">${logoPago(o.pago)}<span>${PAGOS[o.pago].n}<br>${pill(o.pagado ? 'Cobrado' : 'Sin cobrar', o.pagado ? 'ver' : 'ama')} <button class="pn-l" data-a="cobrado" data-id="${esc(o.c)}">${o.pagado ? 'Desmarcar' : 'Marcar cobrado'}</button></span></dd>` : ''}${o.partes ? filasHtml(filasDir(o.partes)) : `<dt>Dirección</dt><dd>${esc(o.dir)}</dd>`}${o.nota ? `<dt>Nota</dt><dd>${esc(o.nota)}</dd>` : ''}</dl><p class="pn-err" role="alert"></p>
-    <footer class="pn-ped">${w ? `<a class="pn-b wa" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(textoCliente(o))}">${WA}${s ? 'Confirmar al cliente' : 'WhatsApp al cliente'}</a>` : ''}${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="entregado">Pedido terminado</button><button class="pn-b d" data-a="pidecancelar" data-id="${esc(o.c)}">Cancelar pedido</button>` : `<button class="pn-b d" data-a="borrapedido" data-id="${esc(o.c)}" data-seguro="1">Borrar</button>`}</footer>`);
+    <footer class="pn-ped">${w ? `<a class="pn-b wa" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(textoCliente(o))}">${WA}${s ? 'Confirmar al cliente' : 'WhatsApp al cliente'}</a>` : ''}${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="entregado">Pedido terminado</button><button class="pn-b d" data-a="pidecancelar" data-id="${esc(o.c)}">Cancelar pedido</button>` : ''}<button class="pn-b d" data-a="borrapedido" data-id="${esc(o.c)}" data-seguro="1">Borrar pedido</button></footer>`);
 }
 function verCancelar(c) {
   const o = buscaP(c); if (!o) return hoja.close();
@@ -247,7 +247,7 @@ const A = {
   prueba: async () => { await dePrueba(); if (P.tab === 'ajustes') toast('Pedido de prueba creado'); },
   pidecancelar: d => verCancelar(d.id),
   paso: async d => { await estado(buscaP(d.id), d.v); hoja.close(); toast(`${d.id}: ${EST[d.v].toLowerCase()}`); },
-  borrapedido: async d => { await db.doc('orders/' + buscaP(d.id).doc).update({ p: { [d.id]: null } }); hoja.close(); toast('Pedido borrado'); },
+  borrapedido: async d => { const o = buscaP(d.id); if (!o) return; if (enMarcha(o) && o.cuenta) await cuenta(o, -1); await db.doc('orders/' + o.doc).update({ p: { [d.id]: null } }); hoja.close(); toast('Pedido borrado'); },
   plato: d => verPlato(d.id),
   guardaplato: async (d, b) => {
     const f = b.closest('.pn-plato'), precio = num($('[data-k=precio]', f).value), limite = num($('[data-k=limite]', f).value, true);
@@ -283,7 +283,10 @@ const A = {
 const limpio = () => { $$('#pn-main .sucio').forEach(e => e.classList.remove('sucio')); if (document.activeElement?.closest?.('#panel')) document.activeElement.blur(); };
 async function pulsa(e) {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const d = b.dataset;
-  if ((d.seguro || ['limpia', 'resborra', 'olvido'].includes(d.a)) && !d.si) { d.si = 1; const t = b.textContent; b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(() => { if (b.isConnected && d.si) { delete d.si; b.textContent = t; } }, 4000); return; }
+  if ((d.seguro || ['limpia', 'resborra', 'olvido'].includes(d.a))) {
+    if (d.si && Date.now() - d.si < 400) return; /* un doble toque sin querer no vale */
+    if (!d.si) { d.si = Date.now(); const t = b.textContent; b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(() => { if (b.isConnected && d.si) { delete d.si; b.textContent = t; } }, 4000); return; }
+  }
   if (P.ocupado) return; const larga = !['tab', 'est', 'ver', 'cierra', 'plato'].includes(d.a); if (larga) { P.ocupado = true; b.disabled = true; }
   try { await A[d.a](d, b); } catch (x) { console.error(x); const t = 'No se ha podido guardar. Prueba otra vez.'; hoja.open ? err(t) : toast(t); }
   if (larga) { P.ocupado = false; b.disabled = false; }
