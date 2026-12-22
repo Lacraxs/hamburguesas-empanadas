@@ -1,6 +1,6 @@
 /* ===== DATOS DEL NEGOCIO: cambia solo esto ===== */
 const NEGOCIO = {
-  nombre: 'Poor Man.hu',          // la última palabra sale en rojo
+  nombre: 'Man.hu',               // el logo es img/logo.png
   whatsapp: '',                // solo números, con prefijo de país. Ej: 34600000000
   direccion: 'Dirección pendiente',
   horario: 'Horario pendiente',
@@ -32,10 +32,7 @@ const precio = p => p.precio == null ? 'Precio pendiente' : eur(p.precio);
 
 /* datos en la página */
 document.title = NEGOCIO.nombre + ' | Hamburguesas y empanadas';
-$$('[data-logo]').forEach(e => {
-  const w = NEGOCIO.nombre.split(' '), last = document.createElement('em');
-  last.textContent = w.pop(); e.append(w.length ? w.join(' ') + ' ' : '', last);
-});
+$$('[data-logo]').forEach(e => { e.innerHTML = '<img src="img/logo.png" width="1000" height="373">'; e.firstChild.alt = NEGOCIO.nombre; });
 $('[data-addr]').textContent = NEGOCIO.direccion;
 $('[data-hours]').textContent = NEGOCIO.horario;
 $$('[data-tel]').forEach(e => e.textContent = NEGOCIO.whatsapp ? '+' + NEGOCIO.whatsapp : 'Teléfono pendiente');
