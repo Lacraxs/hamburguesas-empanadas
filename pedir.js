@@ -12,16 +12,14 @@ const dirTexto = f => `${f.calle}${f.piso ? ', ' + f.piso : ''}, ${f.cp} ${f.ciu
 const pg = $('.pago'), form = $('#pago-f'); let paso = 1;
 const datosF = () => Object.fromEntries(Object.entries(Object.fromEntries(new FormData(form))).map(([k, v]) => [k, String(v).trim()]));
 const suma = () => enPedido().reduce((s, p) => s + (p.precio || 0) * pedido[p.id], 0);
-const aDom = () => $('[name=modo]:checked', form).value === 'domicilio';
 const err = t => $('.pg-err', pg).textContent = t;
 
-function modo() { const d = aDom(); $('.pg-dir', form).hidden = !d; $$('.pg-dir input', form).forEach(i => i.disabled = !d); resumen(); }
 function formas() {
   const antes = $('[name=pago]:checked', form)?.value, l = Object.keys(PAGOS).filter(k => COBRO[k]), cual = l.includes(antes) ? antes : '';
   $('.pg-formas', form).innerHTML = l.map(k => `<label class="pg-op"><input type="radio" name="pago" value="${k}" ${k === cual ? 'checked' : ''}>${logoPago(k)}<span><b>${PAGOS[k].n}</b><small>${PAGOS[k].d}</small></span><i></i></label>`).join('');
 }
 function resumen() {
-  $('.pg-res', pg).innerHTML = `<h3>Tu pedido</h3><ul>${enPedido().map(p => `<li><img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}"><span>${esc(p.nombre)}<small>${pedido[p.id]} x ${precio(p)}</small></span><b>${eur((p.precio || 0) * pedido[p.id])}</b></li>`).join('')}</ul><p class="pg-total"><span>Total</span><b>${eur(suma())}</b></p><p class="pg-modo">${aDom() ? 'Te lo llevamos a casa' : 'Lo recoges en el local'}</p>`;
+  $('.pg-res', pg).innerHTML = `<h3>Tu pedido</h3><ul>${enPedido().map(p => `<li><img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}"><span>${esc(p.nombre)}<small>${pedido[p.id]} x ${precio(p)}</small></span><b>${eur((p.precio || 0) * pedido[p.id])}</b></li>`).join('')}</ul><p class="pg-total"><span>Total</span><b>${eur(suma())}</b></p><p class="pg-modo">Te lo llevamos a casa</p>`;
 }
 function ve(n) {
   paso = n; pg.dataset.paso = n; err('');
@@ -34,14 +32,14 @@ function ve(n) {
 window.abrePago = () => {
   if (!enPedido().length || !abierto) return;
   if (enPedido().some(p => p.precio == null)) return $('.cart-f .msg').textContent = 'Hay platos sin precio. Quítalos para poder pedir.';
-  formas(); modo(); ve(1); dlg.close(); pg.showModal();
+  formas(); resumen(); ve(1); dlg.close(); pg.showModal();
 };
 window.refrescaPago = () => { if (!pg.open || paso === 3 || P_enviando) return; if (!enPedido().length || !abierto) { pg.close(); return toast(abierto ? 'Lo que habías elegido se ha agotado' : 'Los pedidos están cerrados ahora'); } formas(); resumen(); $('[data-pg-sigue]', pg).textContent = paso === 1 ? 'Elegir forma de pago' : `Confirmar pedido · ${eur(suma())}`; };
 let P_enviando = false;
 
-const mensaje = (o, prueba) => `${prueba ? '[PRUEBA] ' : ''}Pedido ${o.c} en Man.hu\n\n${o.items.map(i => `${i.q} x ${i.n}`).join('\n')}\nTotal: ${eur(o.total)}\n\nNombre: ${o.nombre}\nTeléfono: ${o.tel}\n${o.modo === 'domicilio' ? 'A domicilio: ' + o.dir : 'Lo recojo en el local'}\nPago en persona: ${PAGOS[o.pago].n}${o.nota ? '\nNota: ' + o.nota : ''}`;
+const mensaje = (o, prueba) => `${prueba ? '[PRUEBA] ' : ''}Pedido ${o.c} en Man.hu\n\n${o.items.map(i => `${i.q} x ${i.n}`).join('\n')}\nTotal: ${eur(o.total)}\n\nNombre: ${o.nombre}\nTeléfono: ${o.tel}\nA domicilio: ${o.dir}\nPago en persona: ${PAGOS[o.pago].n}${o.nota ? '\nNota: ' + o.nota : ''}`;
 function comoPagar(o) {
-  return `Pagas <b>${eur(o.total)}</b> ${{ efectivo: 'en efectivo', bizum: 'con Bizum', transferencia: 'por transferencia' }[o.pago]} en persona, al ${o.modo === 'domicilio' ? 'recibir' : 'recoger'} el pedido.`;
+  return `Pagas <b>${eur(o.total)}</b> ${{ efectivo: 'en efectivo', bizum: 'con Bizum', transferencia: 'por transferencia' }[o.pago]} en persona, al recibir el pedido.`;
 }
 function listo(o, guardado) {
   const wa = NEGOCIO.whatsapp && (COBRO.avisoWa || !guardado) ? `https://wa.me/${NEGOCIO.whatsapp}?text=${encodeURIComponent(mensaje(o, o.prueba))}` : '';
@@ -55,7 +53,7 @@ async function confirma() {
   if (P_enviando) return; const f = datosF(); if (!f.pago) return err('Elige cómo quieres pagar.');
   if (!enviaPedido && !NEGOCIO.whatsapp) return err('Aún no se puede enviar: falta poner el número de WhatsApp del local.');
   const items = enPedido().map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio }));
-  let o = { c: 'MH-' + [...crypto.getRandomValues(new Uint8Array(5))].map(b => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join(''), t: Date.now(), estado: 'nuevo', items, total: Math.round(suma() * 100) / 100, nombre: f.nombre.slice(0, 60), tel: f.tel.slice(0, 20), modo: f.modo, dir: f.modo === 'domicilio' ? dirTexto(f).slice(0, 300) : '', nota: (f.nota || '').slice(0, 200), pago: f.pago, pagado: false };
+  let o = { c: 'MH-' + [...crypto.getRandomValues(new Uint8Array(5))].map(b => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join(''), t: Date.now(), estado: 'nuevo', items, total: Math.round(suma() * 100) / 100, nombre: f.nombre.slice(0, 60), tel: f.tel.slice(0, 20), modo: 'domicilio', dir: dirTexto(f).slice(0, 300), nota: (f.nota || '').slice(0, 200), pago: f.pago, pagado: false };
   const b = $('[data-pg-sigue]', pg); P_enviando = b.disabled = true; b.textContent = 'Enviando...';
   try {
     const guardado = !!enviaPedido; if (guardado) o = await enviaPedido(o);
@@ -69,11 +67,10 @@ form.onsubmit = e => {
   if ($$('[data-paso-n="1"] [required]', form).some(i => !i.disabled && !i.value.trim())) return err('Rellena los datos que faltan.');
   ve(2);
 };
-form.onchange = e => { if (e.target.name === 'modo') modo(); if (e.target.name === 'pago') err(''); };
+form.onchange = e => { if (e.target.name === 'pago') err(''); };
 pg.addEventListener('click', e => {
   if (e.target.closest('[data-pg-cierra]')) pg.close();
   if (e.target.closest('[data-pg-atras]')) { if (paso === 1) { pg.close(); dlg.showModal(); } else ve(1); }
 });
 pg.addEventListener('cancel', e => { if (P_enviando) e.preventDefault(); });
-modo();
 }

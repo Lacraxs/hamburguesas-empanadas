@@ -34,10 +34,10 @@ const junta = k => Object.entries(datos).flatMap(([doc, d]) => Object.entries(d[
 const pedidos = () => junta('p'), reservas = () => junta('r');
 const buscaP = c => pedidos().find(o => o.c === c);
 const EST = { nuevo: 'Nuevo', cocina: 'En cocina', reparto: 'Repartiendo', entregado: 'Entregado', cancelado: 'Cancelado' };
-const est = o => o.estado === 'reparto' && o.modo !== 'domicilio' ? 'Listo para recoger' : EST[o.estado] || 'Nuevo';
+const est = o => EST[o.estado] || 'Nuevo';
 const COL = { nuevo: 'rojo', cocina: 'ama', reparto: 'azul', entregado: 'ver', cancelado: 'gris', nueva: 'rojo', confirmada: 'ver', rechazada: 'gris' };
 const SIG = { nuevo: ['cocina', 'Pasar a cocina'], cocina: ['reparto', ''], reparto: ['entregado', 'Marcar entregado'] };
-const sigTxt = o => o.estado === 'cocina' ? (o.modo === 'domicilio' ? 'Sale a repartir' : 'Listo para recoger') : SIG[o.estado]?.[1];
+const sigTxt = o => o.estado === 'cocina' ? 'Sale a repartir' : SIG[o.estado]?.[1];
 const enPruebas = () => admin && cfg.pruebas !== false;
 const vende = o => !o.prueba && o.estado !== 'cancelado';
 const cambia = (o, k, x) => db.doc('orders/' + o.doc).update({ [k]: { [o.c]: x } });
@@ -61,7 +61,7 @@ function enviarDesdeLaWeb() {
     try {
       await guarda('orders/' + yo, { p: { [c]: o } });
       if (!prueba && l.some(p => p.limite != null)) try { await cuenta({ ...o, items: o.items.filter(i => l.find(p => p.id === i.id)?.limite != null) }, 1); await cambia({ c, doc: yo }, 'p', { cuenta: true }); } catch {}
-      if (sesion && o.modo === 'domicilio') { const g = Object.fromEntries(['calle', 'piso', 'cp', 'ciudad'].map(k => [k, corta($('#p-' + k).value, 110)])); db.doc(`data/users/${yo}/cuenta`).update(g).catch(() => {}); }
+      if (sesion) { const g = Object.fromEntries(['calle', 'piso', 'cp', 'ciudad'].map(k => [k, corta($('#p-' + k).value, 110)])); db.doc(`data/users/${yo}/cuenta`).update(g).catch(() => {}); }
       return { ...o, c };
     } finally { P.enviando = false; }
   };
@@ -215,7 +215,7 @@ function verPedido(c) {
   const o = buscaP(c); if (!o) return hoja.close(); const w = waCliente(o.tel), s = SIG[o.estado];
   abre(hcab(esc(o.c)) + `<p class="pn-est">${pill(est(o), COL[o.estado])}${o.prueba ? pill('Prueba', 'gris') : ''}<span>${dia(o.t)}, ${hora(o.t)}</span></p>
     <ul class="pn-items">${o.items.map(i => `<li><span>${i.q | 0} x ${esc(i.n)}</span><b>${eur(i.q * i.e)}</b></li>`).join('')}<li class="t"><span>Total</span><b>${eur(o.total)}</b></li></ul>
-    <dl><dt>Cliente</dt><dd>${esc(o.nombre)}</dd><dt>Teléfono</dt><dd>${esc(o.tel)}</dd>${o.email ? `<dt>Cuenta</dt><dd>${esc(o.email)}</dd>` : ''}${PAGOS[o.pago] ? `<dt>Pago</dt><dd class="pn-cobro">${logoPago(o.pago)}<span>${PAGOS[o.pago].n}<br>${pill(o.pagado ? 'Cobrado' : 'Sin cobrar', o.pagado ? 'ver' : 'ama')} <button class="pn-l" data-a="cobrado" data-id="${esc(o.c)}">${o.pagado ? 'Desmarcar' : 'Marcar cobrado'}</button></span></dd>` : ''}<dt>Entrega</dt><dd>${o.modo === 'domicilio' ? 'A domicilio: ' + esc(o.dir) : 'Lo recoge en el local'}</dd>${o.nota ? `<dt>Nota</dt><dd>${esc(o.nota)}</dd>` : ''}</dl><p class="pn-err" role="alert"></p>
+    <dl><dt>Cliente</dt><dd>${esc(o.nombre)}</dd><dt>Teléfono</dt><dd>${esc(o.tel)}</dd>${o.email ? `<dt>Cuenta</dt><dd>${esc(o.email)}</dd>` : ''}${PAGOS[o.pago] ? `<dt>Pago</dt><dd class="pn-cobro">${logoPago(o.pago)}<span>${PAGOS[o.pago].n}<br>${pill(o.pagado ? 'Cobrado' : 'Sin cobrar', o.pagado ? 'ver' : 'ama')} <button class="pn-l" data-a="cobrado" data-id="${esc(o.c)}">${o.pagado ? 'Desmarcar' : 'Marcar cobrado'}</button></span></dd>` : ''}<dt>Entrega</dt><dd>A domicilio: ${esc(o.dir)}</dd>${o.nota ? `<dt>Nota</dt><dd>${esc(o.nota)}</dd>` : ''}</dl><p class="pn-err" role="alert"></p>
     <footer>${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="${s[0]}">${sigTxt(o)}</button>` : ''}${w ? `<a class="pn-b" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(`Hola ${o.nombre}, te escribimos de Man.hu por tu pedido ${o.c}.`)}">WhatsApp al cliente</a>` : ''}${s ? `<button class="pn-b d" data-a="paso" data-id="${esc(o.c)}" data-v="cancelado" data-seguro="1">Cancelar pedido</button>` : `<button class="pn-b d" data-a="borrapedido" data-id="${esc(o.c)}" data-seguro="1">Borrar</button>`}</footer>`);
 }
 let fotoNueva = null;
@@ -242,7 +242,7 @@ const cfgSet = x => guarda('config/site', x);
 const dePrueba = async () => {
   const l = PLATOS.filter(p => sePide(p) && p.precio != null).slice(0, 2); if (!l.length) return toast('Pon precio a algún plato primero');
   const items = l.map((p, i) => ({ id: p.id, n: p.nombre, q: i + 1, e: p.precio })), n = new Date();
-  await guarda('orders/panel-' + n.getFullYear() + '-' + (n.getMonth() + 1), { p: { [codigo()]: { t: Date.now(), estado: 'nuevo', items, total: items.reduce((s, i) => s + i.q * i.e, 0), nombre: 'Cliente de prueba', tel: '600 000 000', email: '', modo: 'recoger', dir: '', nota: '', pago: 'efectivo', pagado: false, prueba: true, cuenta: false } } });
+  await guarda('orders/panel-' + n.getFullYear() + '-' + (n.getMonth() + 1), { p: { [codigo()]: { t: Date.now(), estado: 'nuevo', items, total: items.reduce((s, i) => s + i.q * i.e, 0), nombre: 'Cliente de prueba', tel: '600 000 000', email: '', modo: 'domicilio', dir: 'Calle de prueba, 1', nota: '', pago: 'efectivo', pagado: false, prueba: true, cuenta: false } } });
 };
 const A = {
   tab: d => { P.tab = d.id; pinta(); scrollTo(0, 0); },
@@ -282,7 +282,7 @@ const A = {
   olvido: async () => { await db.doc('private/clave').delete(); toast('Contraseña quitada. Puedes poner otra en Ajustes.'); },
   csv: async () => {
     const q = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, L = filtrados(); if (!L.length) return toast('No hay pedidos que exportar');
-    const t = '\ufeff' + [['Código', 'Fecha', 'Hora', 'Estado', 'Cliente', 'Teléfono', 'Email', 'Entrega', 'Dirección', 'Platos', 'Total', 'Pago', 'Cobrado', 'Prueba'], ...L.map(o => [o.c, new Date(o.t).toLocaleDateString('es-ES'), hora(o.t), est(o), o.nombre, o.tel, o.email, o.modo, o.dir, o.items.map(i => `${i.q} x ${i.n}`).join(', '), o.total.toFixed(2).replace('.', ','), PAGOS[o.pago]?.n || '', o.pagado ? 'Sí' : 'No', o.prueba ? 'Sí' : 'No'])].map(r => r.map(q).join(';')).join('\r\n');
+    const t = '\ufeff' + [['Código', 'Fecha', 'Hora', 'Estado', 'Cliente', 'Teléfono', 'Email', 'Entrega', 'Dirección', 'Platos', 'Total', 'Pago', 'Cobrado', 'Prueba'], ...L.map(o => [o.c, new Date(o.t).toLocaleDateString('es-ES'), hora(o.t), est(o), o.nombre, o.tel, o.email, 'A domicilio', o.dir, o.items.map(i => `${i.q} x ${i.n}`).join(', '), o.total.toFixed(2).replace('.', ','), PAGOS[o.pago]?.n || '', o.pagado ? 'Sí' : 'No', o.prueba ? 'Sí' : 'No'])].map(r => r.map(q).join(';')).join('\r\n');
     try { await bajar.save({ filename: 'pedidos-manhu.csv', data: t }); } catch (e) { if (e?.code !== 'declined') toast('No se ha podido exportar'); }
   },
 };
@@ -371,7 +371,7 @@ ct.addEventListener('submit', async e => {
 const campos = () => $$('#pago-f input:not([name=pago]), [data-book] input, [data-book] select, [data-join] input');
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ tab: P.tab, f: campos().map(e => e.type === 'radio' ? e.checked : e.value) }));
-const vuelve = d => { if (d?.tab && V[d.tab]) P.tab = d.tab; d?.f?.forEach((v, i) => { const e = campos()[i]; if (!e) return; if (typeof v === 'boolean') e.checked = v; else if (v) e.value = v; }); $('#pago-f').onchange({ target: $('[name=modo]') }); if (!box.hidden) pinta(); };
+const vuelve = d => { if (d?.tab && V[d.tab]) P.tab = d.tab; d?.f?.forEach((v, i) => { const e = campos()[i]; if (!e) return; if (typeof v === 'boolean') e.checked = v; else if (v) e.value = v; }); if (!box.hidden) pinta(); };
 hot?.ready ? hot.ready(vuelve) : vuelve(hot?.data);
 ruta();
 (async () => {

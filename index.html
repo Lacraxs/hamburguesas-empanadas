@@ -209,11 +209,7 @@
       <header><ol class="pg-pasos"><li><i>1</i>Tus datos</li><li><i>2</i>Pago</li><li><i>3</i>Listo</li></ol><button type="button" class="pg-x" data-pg-cierra aria-label="Cerrar">×</button></header>
       <div class="pg-cuerpo">
         <section data-paso-n="1">
-          <h2>¿Dónde lo quieres?</h2>
-          <div class="pg-dos">
-            <label class="pg-op"><input type="radio" name="modo" value="domicilio" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span><b>A domicilio</b><small>Te lo llevamos</small></span><i></i></label>
-            <label class="pg-op"><input type="radio" name="modo" value="recoger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></svg><span><b>Lo recojo</b><small>En el local</small></span><i></i></label>
-          </div>
+          <h2>Tus datos</h2>
           <div class="pg-campos">
             <label>Nombre y apellidos<input id="p-nombre" name="nombre" required maxlength="60" autocomplete="name"></label>
             <label>Teléfono<input id="p-tel" name="tel" type="tel" required pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"></label>
@@ -229,7 +225,7 @@
         </section>
         <section data-paso-n="2" hidden>
           <h2>¿Cómo quieres pagar en persona?</h2>
-          <p class="pg-sub">Aquí no se cobra nada. Pagas al recibir o recoger tu pedido.</p>
+          <p class="pg-sub">Aquí no se cobra nada. Pagas cuando te llegue el pedido.</p>
           <div class="pg-formas" role="radiogroup" aria-label="Forma de pago"></div>
         </section>
         <section data-paso-n="3" class="pg-fin" hidden></section>
