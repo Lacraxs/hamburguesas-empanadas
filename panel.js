@@ -137,8 +137,9 @@ const V = {
       <p class="pn-nota">Si un plato llega a su límite, en la web sale Agotado y no se puede pedir. Los pedidos de prueba no cuentan.</p>`;
   },
   clientes() {
-    const L = clientes();
-    return cab('Clientes', 'Quién te pide, cuánto y cuándo.') + `<section class="pn-caja">${L.length ? `<div class="pn-filas">${L.map(c => `<div class="pn-fila cli"><span><b>${esc(c.nombre)}</b><small>${esc(c.tel)}${c.email ? ' · ' + esc(c.email) : ''}</small></span><span class="pn-que">Último: ${dia(c.t)}</span><span class="pn-est">${c.prueba ? pill('Prueba', 'gris') : ''}${pill(c.n === 1 ? '1 pedido' : c.n + ' pedidos')}</span><strong>${eur(c.total)}</strong></div>`).join('')}</div>` : vacio('clientes', 'Aún no hay clientes', 'Aparecerán aquí con su primer pedido.')}</section>`;
+    const L = clientes(), N = Object.values(datos).map(d => d.nov).filter(Boolean).sort((a, b) => b.t - a.t);
+    return cab('Clientes', 'Quién te pide, cuánto y cuándo.') + `<section class="pn-caja">${L.length ? `<div class="pn-filas">${L.map(c => `<div class="pn-fila cli"><span><b>${esc(c.nombre)}</b><small>${esc(c.tel)}${c.email ? ' · ' + esc(c.email) : ''}</small></span><span class="pn-que">Último: ${dia(c.t)}</span><span class="pn-est">${c.prueba ? pill('Prueba', 'gris') : ''}${pill(c.n === 1 ? '1 pedido' : c.n + ' pedidos')}</span><strong>${eur(c.total)}</strong></div>`).join('')}</div>` : vacio('clientes', 'Aún no hay clientes', 'Aparecerán aquí con su primer pedido.')}</section>`
+      + caja('nov', 'clientes', 'Apuntados a las novedades', pill(N.length), N.map(x => `<div class="pn-li"><span><b>${esc(x.n)}</b><small>Desde el ${dia(x.t)}</small></span></div>`).join('') || '<p class="pn-nota">Aún no se ha apuntado nadie.</p>');
   },
   ajustes() {
     const T = pedidos().filter(o => o.prueba).length, ch = (b, t) => `<div class="pn-ch ${b ? 'si' : ''}">${b ? ic('ok') : '<i></i>'}${t}</div>`;
@@ -217,6 +218,7 @@ function verPlato(id) {
     ${f('', 'Nombre', `<input id="pl-nombre" required maxlength="60" value="${esc(p.nombre)}">`)}${f('', 'Descripción', `<textarea id="pl-txt" maxlength="260" rows="3">${esc(p.txt)}</textarea>`)}
     <div class="pn-par">${f('', 'Precio €', `<input id="pl-precio" inputmode="decimal" value="${p.precio == null ? '' : String(p.precio).replace('.', ',')}">`)}${f('', 'Límite de unidades', `<input id="pl-limite" inputmode="numeric" placeholder="Sin límite" value="${p.limite ?? ''}">`)}</div>
     ${f('', 'Sección', `<select id="pl-tipo">${[['hamburguesa', 'Menú'], ['empanada', 'Empanadas'], ['otro', 'Otros']].map(([k, t]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
+    <label class="pn-sw"><input type="checkbox" id="pl-nuevo" ${!id || p.nuevo ? 'checked' : ''}><i></i><span>Sale en Novedades<small>Se ve en la campana de la web, con su foto y su precio.</small></span></label>
     ${id && p.limite != null ? `<p class="pn-nota">Vendidas: ${vendidas[id] || 0}. <button type="button" class="pn-l" data-a="cero" data-id="${esc(id)}">Volver a 0</button></p>` : ''}<p class="pn-err" role="alert"></p>
     <footer><button class="pn-b p">Guardar</button>${id ? `<button type="button" class="pn-b d" data-a="borraplato" data-id="${esc(id)}" data-seguro="1">Quitar de la carta</button>` : ''}</footer></form>`);
 }
@@ -312,7 +314,7 @@ hoja.addEventListener('change', async e => {
 hoja.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, b = $('footer .p', f), precio = num($('#pl-precio').value), limite = num($('#pl-limite').value, true), nombre = $('#pl-nombre').value.trim();
   if (Number.isNaN(precio)) return err('El precio no es válido.'); if (Number.isNaN(limite)) return err('El límite tiene que ser un número entero.'); if (!nombre) return err('Escribe el nombre.');
-  const x = { nombre, precio, limite, txt: $('#pl-txt').value.trim(), tipo: $('#pl-tipo').value }, id = f.dataset.id || 'p' + Date.now().toString(36);
+  const x = { nombre, precio, limite, txt: $('#pl-txt').value.trim(), tipo: $('#pl-tipo').value, nuevo: $('#pl-nuevo').checked }, id = f.dataset.id || 'p' + Date.now().toString(36);
   b.disabled = true; b.textContent = 'Guardando...';
   try { if (fotoNueva) { x.asset = (await assets.upload(fotoNueva)).id; x.foto = true; } if (!f.dataset.id) x.orden = Math.round(Date.now() / 1000); await guarda('products/' + id, x); hoja.close(); toast('Plato guardado'); }
   catch { err('No se ha podido guardar. Prueba otra vez.'); b.disabled = false; b.textContent = 'Guardar'; }
@@ -375,7 +377,7 @@ ruta();
   db.doc('config/site').onSnapshot(s => { cfg = lee(s) || {}; aplica(); }, mal);
   db.collection('products').onSnapshot(s => { prods = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); aplica(); }, mal);
   db.collection('stock').onSnapshot(s => { for (const k in vendidas) delete vendidas[k]; s.docs.forEach(d => vendidas[d.id] = d.data().v || 0); aplica(); }, mal);
-  if (yo && (await user.can?.('data.write').catch(() => null)) !== false) { enviaPedido = P.pide; pintaPedido(); }
+  if (yo && (await user.can?.('data.write').catch(() => null)) !== false) { enviaPedido = P.pide; apunta = n => guarda('orders/' + yo, { nov: { n, t: Date.now() } }); pintaPedido(); }
   if (yo) {
     db.doc(`data/users/${yo}/cuenta`).onSnapshot(s => { cuentaD = lee(s); let m = ''; try { m = localStorage.getItem('mh-sesion') || ''; } catch {} sesion = cuentaD && m === cuentaD.email ? m : ''; pintaSesion(); }, () => {});
     db.doc('config/acceso').onSnapshot(s => { P.huellas = lee(s)?.h || []; mirasesion(); }, () => {});

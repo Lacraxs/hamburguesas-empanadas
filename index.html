@@ -25,6 +25,7 @@
     <a class="btn yellow sm panel-btn" href="#panel" hidden>Panel</a>
     <a class="btn red sm" href="#carta">Pedir ahora</a>
     <button class="cta-btn" data-a-cuenta aria-label="Crear cuenta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span>Crear cuenta</span></button>
+    <button class="nov-btn" data-nov aria-label="Novedades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15L6 17ZM10 21.5h4"/></svg><b hidden></b></button>
     <button class="cart-btn" data-open-cart aria-label="Ver pedido">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/></svg><b data-count>0</b>
     </button>
@@ -124,14 +125,14 @@
   <div class="cdots" aria-hidden="true"></div>
 </section>
 
-<!-- 12. OFERTAS -->
+<!-- 12. NOVEDADES -->
 <section class="join">
   <div class="mq" aria-hidden="true"><span>Hamburguesa y patatas · Empanadas · Hamburguesa y patatas · Empanadas · </span></div>
   <img class="jl" src="img/hamburguesa.png" alt=""><img class="jr" src="img/empanadas.png" alt="">
   <div class="rv">
-    <h2>Apúntate a las ofertas</h2>
-    <p>Escríbenos y te avisamos cuando haya algo rico.</p>
-    <form data-join><input name="nombre" required placeholder="Tu nombre" aria-label="Tu nombre" autocomplete="name"><button class="btn green">Apuntarme</button><p class="msg" role="status"></p></form>
+    <h2>Apúntate a las novedades</h2>
+    <p>Escribe tu nombre y lo nuevo te saldrá arriba, en la campana.</p>
+    <form data-join><input name="nombre" required maxlength="60" placeholder="Escribe tu nombre" aria-label="Escribe tu nombre" autocomplete="name"><button class="btn green">Apuntarme</button><p class="msg" role="status"></p></form>
   </div>
 </section>
 </main>
@@ -153,6 +154,11 @@
   <div class="cart-b"><div class="cart-l"></div>
 </div>
   <div class="cart-f"><p class="total"></p><button class="btn green" data-send>Hacer pedido</button><p class="msg" role="status"></p></div>
+</dialog>
+<!-- NOVEDADES -->
+<dialog class="cart nov" aria-label="Novedades">
+  <div class="cart-h"><h2>Novedades</h2><button data-nov-cierra aria-label="Cerrar">×</button></div>
+  <div class="cart-b"><div class="cart-l nov-l"></div></div>
 </dialog>
 <!-- FINALIZAR PEDIDO -->
 <dialog class="pago" aria-label="Finalizar pedido">

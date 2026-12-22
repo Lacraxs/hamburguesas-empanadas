@@ -32,7 +32,7 @@ const precio = p => p.precio == null ? 'Precio pendiente' : eur(p.precio);
 
 /* lo que se puede cambiar desde el panel (panel.js): platos, unidades vendidas y pedidos abiertos */
 const BASE = PLATOS.map(p => ({ ...p })), vendidas = {};
-let abierto = true, enviaPedido = null;
+let abierto = true, enviaPedido = null, apunta = null;
 const foto = p => p.asset ? '/_blob/' + encodeURIComponent(p.asset) : 'img/' + esc(p.img || 'logo.png');
 const quedan = p => p.limite == null ? 99 : Math.max(0, p.limite - (vendidas[p.id] || 0));
 const sePide = p => !p.off && quedan(p) > 0;
@@ -48,20 +48,32 @@ pintaNegocio();
 
 /* carta */
 let filtro = 'todo';
+const MAS = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>';
 const boton = (p, cls, t) => sePide(p) ? `<button class="${cls}" data-add="${esc(p.id)}" aria-label="Añadir ${esc(p.nombre)}">${t}</button>` : `<b class="agotado">${p.off ? 'No disponible' : 'Agotado'}</b>`;
 function carta() {
   $('[data-cards]').innerHTML = PLATOS.filter(p => filtro === 'todo' || p.tipo === filtro).map((p, i) => `
     <article class="card" style="animation-delay:${i * .07}s"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt="">
-    <h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>')}</footer></article>`).join('');
+    <h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></article>`).join('');
 }
 $$('.tabs button').forEach(b => b.onclick = () => {
   $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); filtro = b.dataset.f; carta();
 });
+/* novedades: los platos marcados en el panel; la campana cuenta los que esta persona no ha visto */
+const nov = $('.nov');
+const nuevos = () => PLATOS.filter(p => p.nuevo && !p.off).reverse();
+const vistas = () => { try { return JSON.parse(localStorage.getItem('novVistas')) || []; } catch { return []; } };
+function pintaNov() {
+  const l = nuevos(), v = vistas(), n = l.filter(p => !v.includes(p.id)).length, b = $('[data-nov] b'); let quien = ''; try { quien = localStorage.getItem('novNombre') || ''; } catch {}
+  b.hidden = !n; b.textContent = n; $('[data-nov]').setAttribute('aria-label', n ? `Novedades, ${n} sin ver` : 'Novedades');
+  $('.nov-l').innerHTML = (quien ? `<p class="nov-h">Hola, ${esc(quien)}. Esto es lo nuevo:</p>` : '') + (l.map(p => `<article class="nv"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt=""><div><h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></div></article>`).join('') || '<p>Todavía no hay productos nuevos. Cuando añadamos algo a la carta, te saldrá aquí.</p>');
+}
+$('[data-nov]').onclick = () => { try { localStorage.setItem('novVistas', JSON.stringify(nuevos().map(p => p.id))); } catch {} pintaNov(); nov.showModal(); };
+nov.onclick = e => { if (e.target === nov || e.target.closest('[data-nov-cierra],[data-add]')) setTimeout(() => nov.close()); };
 /* al añadir, la foto del plato vuela hasta la cesta */
 function salta() { const c = $('.cart-btn'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
 function vuela(p, b) {
   if (quieto) return salta();
-  const d = ($('.card>img', b.closest('.card') || b) || $('.dish img', b.closest('.slide') || b) || b).getBoundingClientRect(), c = $('.cart-btn').getBoundingClientRect();
+  const d = ($('.card>img,.nv>img', b.closest('.card,.nv') || b) || $('.dish img', b.closest('.slide') || b) || b).getBoundingClientRect(), c = $('.cart-btn').getBoundingClientRect();
   const l = Math.min(170, Math.max(110, d.height)), x = d.left + d.width / 2 - l / 2, y = d.top + d.height / 2 - l / 2, dx = c.left + c.width / 2 - l / 2 - x, dy = c.top + c.height / 2 - l / 2 - y;
   const i = Object.assign(new Image(), { src: foto(p), alt: '', className: 'vuela' + (p.foto ? ' ph' : '') });
   i.style.cssText = `left:${x}px;top:${y}px;width:${l}px;height:${l}px`; document.body.append(i);
@@ -105,7 +117,7 @@ function carrusel(el, items, alCambiar) {
 /* todo lo que depende de la carta: se repite cuando se cambia algo en el panel */
 function pintaCarta() {
   $('.tabs [data-f=otro]').hidden = !PLATOS.some(p => p.tipo === 'otro');
-  carta();
+  carta(); pintaNov();
   const m = PLATOS.find(p => p.id === 'hamburguesa'), e = PLATOS.filter(p => p.tipo === 'empanada' && p.precio != null).map(p => p.precio);
   $$('[data-precio=menu]').forEach(x => x.textContent = m?.precio != null ? eurc(m.precio) : 'precio pendiente');
   $$('[data-precio=empanada]').forEach(x => x.textContent = !e.length ? '' : (Math.min(...e) < Math.max(...e) ? 'Desde ' : '') + eurc(Math.min(...e)) + ' cada una');
@@ -168,12 +180,6 @@ function pintaPedido() {
   $('[data-send]').disabled = !l.length || !abierto; $('.cart-f .msg').textContent = '';
   try { localStorage.setItem('pedido', JSON.stringify(pedido)); } catch {}
 }
-function whatsapp(texto, msg) {
-  if (!NEGOCIO.whatsapp) { msg.textContent = 'Aún no se puede enviar: falta poner el número de WhatsApp del local.'; return; }
-  const a = Object.assign(document.createElement('a'), { href: `https://wa.me/${NEGOCIO.whatsapp}?text=${encodeURIComponent(texto)}`, target: '_blank', rel: 'noopener', textContent: 'Abrir WhatsApp' });
-  msg.replaceChildren('El mensaje está listo para enviar. ', a);
-  if (!window.claude) open(a.href, '_blank', 'noopener');
-}
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-add]'), q = e.target.closest('[data-q]');
   if (a) {
@@ -191,5 +197,11 @@ const enPedido = () => PLATOS.filter(p => pedido[p.id] > 0);
 $('[data-send]').onclick = () => abrePago();
 /* los enlaces de empanadas abren la carta ya filtrada */
 $$('[data-ver]').forEach(a => a.addEventListener('click', () => $(`.tabs [data-f=${a.dataset.ver}]`).click()));
-$('[data-join]').onsubmit = e => { e.preventDefault(); whatsapp(`Hola, soy ${new FormData(e.target).get('nombre')} y quiero recibir las ofertas.`, $('.msg', e.target)); };
+$('[data-join]').onsubmit = async e => {
+  e.preventDefault(); const n = String(new FormData(e.target).get('nombre')).trim().slice(0, 60), m = $('.msg', e.target), b = $('button', e.target); if (!n) return;
+  b.disabled = true;
+  try { if (apunta) await apunta(n); try { localStorage.setItem('novNombre', n); } catch {} e.target.reset(); m.textContent = `¡Listo, ${n}! Lo nuevo te saldrá arriba, en la campana.`; pintaNov(); }
+  catch { m.textContent = 'No se ha podido guardar. Prueba otra vez.'; }
+  b.disabled = false;
+};
 pintaPedido();
