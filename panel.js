@@ -319,7 +319,7 @@ async function mirasesion() {
   $('.panel-btn').hidden = !(dueno || permitido); ruta();
 }
 function pintaSesion() {
-  $$('[data-a-cuenta]').forEach(e => { const t = sesion ? 'Mi cuenta' : 'Iniciar sesión'; if (e.matches('a')) e.textContent = t; else { e.setAttribute('aria-label', t); e.title = t; e.classList.toggle('dentro', !!sesion); } });
+  $$('[data-a-cuenta]').forEach(e => { const t = sesion ? 'Mi cuenta' : 'Crear cuenta'; if (e.matches('a')) e.textContent = t; else { $('span', e).textContent = t; e.setAttribute('aria-label', t); e.title = t; e.classList.toggle('dentro', !!sesion); } });
   if (sesion) for (const [id, k] of [['p-nombre', 'nombre'], ['p-tel', 'tel'], ['p-calle', 'calle'], ['p-piso', 'piso'], ['p-cp', 'cp'], ['p-ciudad', 'ciudad']]) { const e = $('#' + id); if (!e.value && cuentaD[k]) e.value = cuentaD[k]; }
   mirasesion();
 }
@@ -330,24 +330,24 @@ function verCuenta(modo) {
     const L = Object.entries(datos[yo]?.p || {}).filter(([, o]) => o?.t).map(([c, o]) => ({ ...o, c })).sort((a, b) => b.t - a.t).slice(0, 8);
     ct.innerHTML = top + `<div class="ct-c"><h2>Hola, ${esc(cuentaD.nombre)}</h2><p>${esc(sesion)}</p><div><h3>Mis pedidos</h3>${L.map(o => `<div class="ct-p"><span>${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}<small>${esc(o.c)} · ${dia(o.t)} · ${eur(o.total)}</small></span><span>${est(o)}</span></div>`).join('') || '<p>Aquí verás tus pedidos y por dónde van.</p>'}</div>${dueno || permitido ? '<a class="btn yellow" href="#panel" data-ct="cierra">Ir al panel</a>' : ''}<button class="pg-link" data-ct="sal">Cerrar sesión</button></div>`;
   } else {
-    const nueva = modo ? modo === 'nueva' : !cuentaD, c = (id, t, x) => `<label>${t}<input id="${id}" required ${x}></label>`;
-    ct.innerHTML = top + `<form class="ct-c" data-nueva="${nueva ? 1 : ''}"><h2>${nueva ? 'Crea tu cuenta' : 'Inicia sesión'}</h2><p>${nueva ? 'No hace falta para pedir. Sirve para guardar tus datos y ver tus pedidos.' : 'Entra para ver tus pedidos y no volver a escribir tus datos.'}</p>${nueva ? c('ct-nombre', 'Nombre', 'maxlength="60" autocomplete="name"') + c('ct-tel', 'Teléfono', 'type="tel" pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"') : ''}${c('ct-mail', 'Gmail o correo', 'type="email" maxlength="120" autocomplete="username"')}${c('ct-pw', 'Contraseña', `type="password" minlength="6" maxlength="80" autocomplete="${nueva ? 'new-password' : 'current-password'}"`)}<p class="err" role="alert"></p><button class="btn red">${nueva ? 'Crear cuenta' : 'Entrar'}</button>${cuentaD && nueva ? '<button type="button" class="pg-link" data-ct="entra">Ya tengo cuenta</button>' : !cuentaD && !nueva ? '' : !nueva ? '<button type="button" class="pg-link" data-ct="olvido">He olvidado la contraseña</button>' : ''}</form>`;
+    const nueva = modo !== 'entra', c = (id, t, x) => `<label>${t}<input id="${id}" required ${x}></label>`;
+    ct.innerHTML = top + `<div class="ct-t" role="tablist"><button type="button" role="tab" aria-selected="${nueva}" data-ct="crea">Crear cuenta</button><button type="button" role="tab" aria-selected="${!nueva}" data-ct="entra">Iniciar sesión</button></div><form class="ct-c" data-nueva="${nueva ? 1 : ''}"><h2>${nueva ? 'Crea tu cuenta' : 'Inicia sesión'}</h2><p>${nueva ? 'No hace falta para pedir. Sirve para guardar tus datos y ver tus pedidos.' : 'Entra para ver tus pedidos y no volver a escribir tus datos.'}</p>${nueva ? c('ct-nombre', 'Nombre', 'maxlength="60" autocomplete="name"') + c('ct-tel', 'Teléfono', 'type="tel" pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"') : ''}${c('ct-mail', 'Gmail o correo', 'type="email" maxlength="120" autocomplete="username"')}${c('ct-pw', 'Contraseña', `type="password" minlength="6" maxlength="80" autocomplete="${nueva ? 'new-password' : 'current-password'}"`)}<p class="err" role="alert"></p><button class="btn red">${nueva ? 'Crear cuenta' : 'Entrar'}</button><button type="button" class="pg-link" data-ct="${nueva ? 'entra">¿Ya tienes cuenta? Inicia sesión' : cuentaD ? 'olvido">He olvidado la contraseña' : 'crea">¿No tienes cuenta? Créala'}</button></form>`;
   }
   if (!ct.open) ct.showModal();
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-a-cuenta]')) { e.preventDefault(); verCuenta(); } });
 ct.addEventListener('click', e => {
   const a = e.target === ct ? 'cierra' : e.target.closest('[data-ct]')?.dataset.ct; if (!a) return;
-  if (a === 'cierra') ct.close(); if (a === 'sal') { ponSesion(''); ct.close(); toast('Sesión cerrada'); } if (a === 'entra') verCuenta('entra');
-  if (a === 'olvido') { verCuenta('nueva'); $('.err', ct).textContent = 'Escribe tus datos otra vez con una contraseña nueva. Tus pedidos se conservan.'; }
+  if (a === 'cierra') ct.close(); if (a === 'sal') { ponSesion(''); ct.close(); toast('Sesión cerrada'); } if (a === 'entra') verCuenta('entra'); if (a === 'crea') verCuenta();
+  if (a === 'olvido') { verCuenta(); $('form', ct).dataset.cambia = 1; $('.err', ct).textContent = 'Escribe tus datos otra vez con una contraseña nueva. Tus pedidos se conservan.'; }
 });
 ct.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, b = $('.btn', f), m = $('.err', f), mail = $('#ct-mail').value.trim().toLowerCase(), pw = $('#ct-pw').value; if (b.disabled) return; b.disabled = true; m.textContent = '';
   try {
     if (f.dataset.nueva) {
       const s = hex(crypto.getRandomValues(new Uint8Array(16))), x = { nombre: corta($('#ct-nombre').value, 60), tel: corta($('#ct-tel').value, 20), email: mail, s, h: await cifra(pw, s), t: Date.now() };
-      if (!x.nombre) throw 'Escribe tu nombre.'; await db.doc(`data/users/${yo}/cuenta`).set({ ...(cuentaD || {}), ...x }); cuentaD = x; ponSesion(mail); ct.close(); toast('Cuenta creada');
-    } else { if (!cuentaD || mail !== cuentaD.email || await cifra(pw, cuentaD.s) !== cuentaD.h) throw 'El correo o la contraseña no son correctos.'; ponSesion(mail); ct.close(); toast('Hola, ' + cuentaD.nombre); }
+      if (!x.nombre) throw 'Escribe tu nombre.'; if (cuentaD && !f.dataset.cambia) throw 'Ya tienes una cuenta con ' + cuentaD.email + '. Pulsa en Iniciar sesión.'; await db.doc(`data/users/${yo}/cuenta`).set({ ...(cuentaD || {}), ...x }); cuentaD = x; ponSesion(mail); ct.close(); toast('Cuenta creada');
+    } else { if (!cuentaD) throw 'Todavía no hay ninguna cuenta. Créala primero.'; if (mail !== cuentaD.email || await cifra(pw, cuentaD.s) !== cuentaD.h) throw 'El correo o la contraseña no son correctos.'; ponSesion(mail); ct.close(); toast('Hola, ' + cuentaD.nombre); }
   } catch (x) { m.textContent = typeof x === 'string' ? x : 'No se ha podido guardar. Prueba otra vez.'; b.disabled = false; }
 });
 
