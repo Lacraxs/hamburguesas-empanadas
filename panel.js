@@ -200,7 +200,7 @@ const err = t => { const e = $('.pn-err', hoja); if (e) e.textContent = t; };
 /* mensaje ya escrito para el cliente, según cómo esté el pedido */
 const textoCliente = o => o.estado === 'cancelado' ? `Hola ${o.nombre}, tu pedido con el número ${o.c} ha sido cancelado. Man.hu`
   : o.estado === 'entregado' ? `Hola ${o.nombre}, gracias por tu pedido ${o.c}. ¡Que aproveche! Man.hu`
-  : [`Hola ${o.nombre}, tu pedido en *Man.hu* ha sido confirmado ✅\n📋 Número de pedido: ${o.c}`, `🍔 *TU PEDIDO*\n${o.items.map(i => `• ${i.q} × ${i.n} — ${eur(i.q * i.e)}`).join('\n')}\n💰 *TOTAL: ${eur(o.total)}*`, PAGOS[o.pago] && `💳 Pago: ${PAGOS[o.pago].n} al recibir`, 'Te lo llevamos a casa. ¡Gracias por tu pedido!'].filter(Boolean).join('\n\n');
+  : [`Hola ${o.nombre}, tu pedido en *Man.hu* ha sido confirmado ✅\n📋 Número de pedido: ${o.c}`, `🍔 *TU PEDIDO*\n${o.items.map(i => `• ${i.q} × ${i.n} — ${eur(i.q * i.e)}`).join('\n')}\n💰 *TOTAL: ${eur(o.total)}*`, PAGOS[o.pago] && `💳 *PAGO*\n• ${PAGOS[o.pago].n} al recibir`, 'Te lo llevamos a casa. ¡Gracias por tu pedido!'].filter(Boolean).join('\n\n');
 function verPedido(c) {
   const o = buscaP(c); if (!o) return hoja.close(); const w = waCliente(o.tel), s = enMarcha(o);
   abre(hcab(esc(o.c)) + `<p class="pn-est">${pill(est(o), COL[o.estado])}${o.prueba ? pill('Prueba', 'gris') : ''}<span>${dia(o.t)}, ${hora(o.t)}</span></p>

@@ -79,14 +79,13 @@ if ($nombre === '' || $calle === '' || $ciudad === '' || !preg_match('/^\d{5}$/'
 if (!dejaPasar($c['datos'], [['ip ' . ($_SERVER['REMOTE_ADDR'] ?? ''), 5], ["tel $tel", 3], ['todos', $c['max_hora']]])) falla(429, 'Demasiados pedidos seguidos. Prueba más tarde.');
 
 $codigo = 'MH-'; for ($i = 0; $i < 5; $i++) $codigo .= '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[random_int(0, 31)];
-$comida = implode(' + ', $lineas); if (mb_strlen($comida) > 600) $comida = mb_substr($comida, 0, 597) . '...';
 
-/* una plantilla por número de platos distintos (pedido_nuevo_1 a pedido_nuevo_4), para que cada uno salga en su línea;
+/* una plantilla por número de platos distintos (pedido_nuevo_1 a _4 y pedido_confirmado_1 a _4), para que cada uno salga en su línea;
    si hay más de 4, los que sobran van juntos en la última */
 $filas = count($lineas) > 4 ? [...array_slice($lineas, 0, 3), implode(' + ', array_slice($lineas, 3))] : $lineas;
 
 /* si el aviso al local no sale, el pedido no se da por recibido y al cliente no se le confirma nada */
 if (!manda($c, $c['whatsapp_local'], $c['plantilla_local'] . '_' . count($filas), [$codigo, ...$filas, euros($total), $nombre, '+' . $tel, $calle, limpia($d['piso'] ?? '', 30), $cp, $ciudad, limpia($d['indica'] ?? '', 80), $pago, limpia($p['nota'] ?? '', 200) ?: 'Sin nota']))
   falla(502, 'No se ha podido enviar el pedido. Prueba otra vez.');
-$avisado = manda($c, $tel, $c['plantilla_cliente'], [$nombre, $codigo, $comida, euros($total), $pago]);
+$avisado = manda($c, $tel, $c['plantilla_cliente'] . '_' . count($filas), [$nombre, $codigo, ...$filas, euros($total), $pago]);
 fin(200, ['ok' => true, 'codigo' => $codigo, 'total' => $total, 'avisado' => $avisado]);

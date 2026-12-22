@@ -20,6 +20,8 @@ ve 'sin nota' "$(sed -n 1p "$REGISTRO")" 'Sin nota'
 ve 'número de datos = huecos de la plantilla' "$(sed -n 1p "$REGISTRO" | grep -o '"type":"text"' | wc -l)" "$(sed -n '/`pedido_nuevo_2`/,/━━/p' "$aqui/../LEEME.md" | grep -o '{{[0-9]*}}' | wc -l)"
 ve 'sin saltos de línea' "$(sed -n 1p "$REGISTRO")" 'Toca dos veces'
 ve 'al cliente' "$(sed -n 2p "$REGISTRO")" '"to":"34600123123"'
+ve 'al cliente, cada plato en su línea' "$(sed -n 2p "$REGISTRO")" '"text":"1 × Menú hamburguesa y patatas — 12,00 €"},{"type":"text","text":"2 × Empanada de pollo — 8,00 €"}'
+ve 'datos del cliente = huecos de su plantilla' "$(sed -n 2p "$REGISTRO" | grep -o '"type":"text"' | wc -l)" "$(sed -n '/`pedido_confirmado_2`/,/Te lo llevamos/p' "$aqui/../LEEME.md" | grep -o '{{[0-9]*}}' | wc -l)"
 ve 'otra web' "$(pide "$P" https://otra.test)" 403
 ve 'plato inventado' "$(pide "${P/hamburguesa/x}")" 422
 ve 'cantidad negativa' "$(pide "${P/\"q\":2/\"q\":-2}")" 422

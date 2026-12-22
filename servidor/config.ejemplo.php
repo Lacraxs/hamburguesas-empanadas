@@ -9,7 +9,7 @@ return [
   'api' => 'https://graph.facebook.com/v23.0', // comprueba en Meta cuál es la versión actual
   'idioma' => 'es',
   'plantilla_local' => 'pedido_nuevo',         // se le añade _1, _2, _3 o _4 según los platos
-  'plantilla_cliente' => 'pedido_confirmado',
+  'plantilla_cliente' => 'pedido_confirmado',  // igual: _1, _2, _3 o _4
   'datos' => __DIR__ . '/datos',
   'max_hora' => 60,                            // tope de pedidos por hora entre todos
   'carta' => [                                 // id => [nombre, precio]; igual que en app.js
