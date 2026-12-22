@@ -106,6 +106,7 @@ const visible = () => !box.hidden && entra() && !cerrado();
 const cab = (t, s, b = '') => `<div class="pn-cab"><div><h1>${t}</h1><p>${s}</p></div><div class="pn-acc">${b}</div></div>`;
 const vacio = (i, t, s) => `<div class="pn-vacio">${ic(i)}<b>${t}</b><p>${s}</p></div>`;
 const caja = (id, icono, t, extra, cuerpo, pie = '') => `<section class="pn-caja" id="caja-${id}"><header>${ic(icono)}<h2>${t}</h2>${extra}</header><div class="pn-cu">${cuerpo}</div>${pie ? `<footer>${pie}</footer>` : ''}</section>`;
+const txNov = si => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></svg>${si ? 'Es novedad' : 'Marcar como novedad'}`;
 const inter = (id, on, t, a) => `<label class="pn-sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} data-c="${a}"><i></i><span>${t}</span></label>`;
 const filaP = o => `<button class="pn-fila" data-a="ver" data-id="${esc(o.c)}"><span><b>${esc(o.nombre)}</b><small>${esc(o.c)} · ${dia(o.t)}, ${hora(o.t)}${PAGOS[o.pago] ? ' · ' + PAGOS[o.pago].n : ''}</small></span><span class="pn-que">${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}</span><span class="pn-est">${o.prueba ? pill('Prueba', 'gris') : ''}${pill(est(o), COL[o.estado])}</span><strong>${eur(o.total)}</strong></button>`;
 
@@ -129,7 +130,7 @@ const V = {
   },
   carta() {
     return cab('Carta', 'Lo que cambies aquí se ve al momento en la web.', `<button class="pn-b p" data-a="plato" data-id="">${ic('mas')}Nuevo plato</button>`)
-      + `<section class="pn-caja"><div class="pn-platos">${PLATOS.map(p => `<div class="pn-plato" data-p="${esc(p.id)}"><img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}"><div class="pn-nom"><b>${esc(p.nombre)}</b>${p.off ? pill('No disponible', 'gris') : !quedan(p) ? pill('Agotado', 'rojo') : p.precio == null ? pill('Sin precio', 'ama') : pill('A la venta', 'ver')}</div>
+      + `<section class="pn-caja"><div class="pn-platos">${PLATOS.map(p => `<div class="pn-plato" data-p="${esc(p.id)}"><img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}"><div class="pn-nom"><b>${esc(p.nombre)}</b>${p.off ? pill('No disponible', 'gris') : !quedan(p) ? pill('Agotado', 'rojo') : p.precio == null ? pill('Sin precio', 'ama') : pill('A la venta', 'ver')} <button class="pn-nv" data-a="novedad" data-id="${esc(p.id)}" aria-pressed="${!!p.nuevo}">${txNov(p.nuevo)}</button></div>
         <label>Precio €<input id="pr-${esc(p.id)}" data-k="precio" inputmode="decimal" value="${p.precio == null ? '' : String(p.precio).replace('.', ',')}"></label>
         <label>Límite<input id="li-${esc(p.id)}" data-k="limite" inputmode="numeric" placeholder="Sin límite" value="${p.limite ?? ''}"><small>${p.limite != null ? `Vendidas ${vendidas[p.id] || 0}` : ''}</small></label>
         ${inter('on-' + esc(p.id), !p.off, 'Disponible', 'dispo')}
@@ -218,7 +219,7 @@ function verPlato(id) {
     ${f('', 'Nombre', `<input id="pl-nombre" required maxlength="60" value="${esc(p.nombre)}">`)}${f('', 'Descripción', `<textarea id="pl-txt" maxlength="260" rows="3">${esc(p.txt)}</textarea>`)}
     <div class="pn-par">${f('', 'Precio €', `<input id="pl-precio" inputmode="decimal" value="${p.precio == null ? '' : String(p.precio).replace('.', ',')}">`)}${f('', 'Límite de unidades', `<input id="pl-limite" inputmode="numeric" placeholder="Sin límite" value="${p.limite ?? ''}">`)}</div>
     ${f('', 'Sección', `<select id="pl-tipo">${[['hamburguesa', 'Menú'], ['empanada', 'Empanadas'], ['otro', 'Otros']].map(([k, t]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
-    <label class="pn-sw"><input type="checkbox" id="pl-nuevo" ${!id || p.nuevo ? 'checked' : ''}><i></i><span>Sale en Novedades<small>Se ve en la campana de la web, con su foto y su precio.</small></span></label>
+    <button type="button" class="pn-nv" id="pl-nuevo" data-a="marcanov" aria-pressed="${!!p.nuevo}">${txNov(p.nuevo)}</button><p class="pn-nota">Si lo marcas, al guardar sale en la campana de la web.</p>
     ${id && p.limite != null ? `<p class="pn-nota">Vendidas: ${vendidas[id] || 0}. <button type="button" class="pn-l" data-a="cero" data-id="${esc(id)}">Volver a 0</button></p>` : ''}<p class="pn-err" role="alert"></p>
     <footer><button class="pn-b p">Guardar</button>${id ? `<button type="button" class="pn-b d" data-a="borraplato" data-id="${esc(id)}" data-seguro="1">Quitar de la carta</button>` : ''}</footer></form>`);
 }
@@ -246,6 +247,8 @@ const A = {
   paso: async d => { await estado(buscaP(d.id), d.v); hoja.close(); toast(`${d.id}: ${EST[d.v].toLowerCase()}`); },
   borrapedido: async d => { const o = buscaP(d.id); if (!o) return; if (enMarcha(o) && o.cuenta) await cuenta(o, -1); await db.doc('orders/' + o.doc).update({ p: { [d.id]: null } }); hoja.close(); toast('Pedido cancelado y borrado'); },
   plato: d => verPlato(d.id),
+  novedad: async d => { const p = PLATOS.find(p => p.id === d.id), si = !p.nuevo; await guarda('products/' + d.id, { nuevo: si }); toast(si ? 'Ya sale en Novedades' : 'Quitado de Novedades'); },
+  marcanov: (d, b) => { const si = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', si); b.innerHTML = txNov(si); },
   guardaplato: async (d, b) => {
     const f = b.closest('.pn-plato'), precio = num($('[data-k=precio]', f).value), limite = num($('[data-k=limite]', f).value, true);
     if (Number.isNaN(precio)) return toast('El precio no es válido'); if (Number.isNaN(limite)) return toast('El límite tiene que ser un número entero');
@@ -314,7 +317,7 @@ hoja.addEventListener('change', async e => {
 hoja.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, b = $('footer .p', f), precio = num($('#pl-precio').value), limite = num($('#pl-limite').value, true), nombre = $('#pl-nombre').value.trim();
   if (Number.isNaN(precio)) return err('El precio no es válido.'); if (Number.isNaN(limite)) return err('El límite tiene que ser un número entero.'); if (!nombre) return err('Escribe el nombre.');
-  const x = { nombre, precio, limite, txt: $('#pl-txt').value.trim(), tipo: $('#pl-tipo').value, nuevo: $('#pl-nuevo').checked }, id = f.dataset.id || 'p' + Date.now().toString(36);
+  const x = { nombre, precio, limite, txt: $('#pl-txt').value.trim(), tipo: $('#pl-tipo').value, nuevo: $('#pl-nuevo').getAttribute('aria-pressed') === 'true' }, id = f.dataset.id || 'p' + Date.now().toString(36);
   b.disabled = true; b.textContent = 'Guardando...';
   try { if (fotoNueva) { x.asset = (await assets.upload(fotoNueva)).id; x.foto = true; } if (!f.dataset.id) x.orden = Math.round(Date.now() / 1000); await guarda('products/' + id, x); hoja.close(); toast('Plato guardado'); }
   catch { err('No se ha podido guardar. Prueba otra vez.'); b.disabled = false; b.textContent = 'Guardar'; }
