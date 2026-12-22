@@ -101,7 +101,8 @@ const cerrado = () => clave && pase !== clave.h.slice(0, 20);
 
 /* ---------- pantallas ---------- */
 const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['carta', 'Carta'], ['clientes', 'Clientes'], ['ajustes', 'Ajustes']];
-const entra = () => dueno || (admin && permitido);
+/* el panel solo sale con la sesión iniciada: el dueño, o un correo con permiso */
+const puede = () => !!sesion && (dueno || permitido), entra = () => puede() && admin;
 const visible = () => !box.hidden && entra() && !cerrado();
 const cab = (t, s, b = '') => `<div class="pn-cab"><div><h1>${t}</h1><p>${s}</p></div><div class="pn-acc">${b}</div></div>`;
 const vacio = (i, t, s) => `<div class="pn-vacio">${ic(i)}<b>${t}</b><p>${s}</p></div>`;
@@ -148,7 +149,7 @@ const V = {
       + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Que suene en el panel<small>Suena y sale un mensaje cuando entra un pedido, con el panel abierto.</small>', 'aviso') + inter('aj-wsp', cfg.wa !== false, 'Que llegue el pedido al WhatsApp<small>Al terminar, el cliente tiene un botón que abre WhatsApp con el pedido ya escrito para tu número.</small>', 'wa') + (cfg.whatsapp || P.base.whatsapp ? '' : '<p class="pn-err">Falta poner el WhatsApp en Datos del local.</p>'))
       + caja('cobros', 'tarjeta', 'Pago en persona', '', Object.entries(PAGOS).map(([k, p]) => `<label class="pn-sw pn-pago">${logoPago(k)}<span>${p.n}</span><input type="checkbox" id="pg-${k}" ${COBRO[k] ? 'checked' : ''} data-c="pago" data-v="${k}"><i></i></label>`).join('') + '<p class="pn-nota">Lo que actives es lo que puede elegir el cliente al pedir. Siempre paga en persona.</p>')
       + caja('pruebas', 'prueba', 'Pruebas', enPruebas() ? pill('Activo', 'azul') : '', ch(PLATOS.length && PLATOS.every(p => p.precio != null), 'Todos los platos con precio') + ch(cfg.whatsapp || P.base.whatsapp, 'WhatsApp del local') + ch(cfg.horario, 'Horario') + ch(abierto, 'Pedidos abiertos') + inter('aj-pru', enPruebas(), 'Mis pedidos de la web son de prueba<small>No cuentan en las ventas ni en los límites.</small>', 'pruebas'), `<button class="pn-b d" data-a="limpia" ${T ? '' : 'disabled'}>Borrar pruebas (${T})</button><button class="pn-b p" data-a="prueba">Pedido de prueba</button>`)
-      + caja('permisos', 'clientes', 'Permisos del panel', pill(acceso.length + 1, 'azul'), `<div class="pn-li"><span><b>Propietario</b><small>Tu cuenta de Claude</small></span>${pill('Total', 'ama')}</div>${acceso.map(m => `<div class="pn-li"><span><b>Equipo</b><small>${esc(m)}</small></span><button class="pn-l" data-a="quitaacceso" data-id="${esc(m)}" data-seguro="1">Quitar</button></div>`).join('')}<form id="f-acceso">${campo('ac-mail', 'Añadir un Gmail', '', 'type="email" placeholder="correo@gmail.com" autocomplete="off"')}</form><p class="pn-nota">Cuando inicie sesión en la web con ese correo le sale el botón Panel. En esta copia de Claude, además, tienes que pulsar Compartir y ponerlo como Editor.</p>`, '<button class="pn-b p" data-a="daacceso">Dar acceso</button>')
+      + caja('permisos', 'clientes', 'Permisos del panel', pill(acceso.length + 1, 'azul'), `<div class="pn-li"><span><b>Propietario</b><small>${esc(sesion)}</small></span>${pill('Total', 'ama')}</div>${acceso.map(m => `<div class="pn-li"><span><b>Equipo</b><small>${esc(m)}</small></span><button class="pn-l" data-a="quitaacceso" data-id="${esc(m)}" data-seguro="1">Quitar</button></div>`).join('')}<form id="f-acceso">${campo('ac-mail', 'Añadir un Gmail', '', 'type="email" placeholder="correo@gmail.com" autocomplete="off"')}</form><p class="pn-nota">El botón Panel solo le sale a quien inicia sesión con un correo de esta lista. A los demás no les sale. En esta copia de Claude, además, tienes que pulsar Compartir y ponerlo como Editor.</p>`, '<button class="pn-b p" data-a="daacceso">Dar acceso</button>')
       + caja('seguridad', 'escudo', 'Seguridad', clave ? pill('Protegido', 'ver') : pill('Sin contraseña', 'ama'), `<p class="pn-nota">Contraseña del panel, aparte de la de tu cuenta. Se pide cada vez que se abre la web.</p><form id="f-clave" onsubmit="return false">${clave ? campo('pw0', 'Contraseña actual', '', 'type="password" autocomplete="current-password"') : ''}${campo('pw1', 'Nueva contraseña', '', 'type="password" autocomplete="new-password"')}${campo('pw2', 'Repítela', '', 'type="password" autocomplete="new-password"')}</form><p class="pn-err" id="pw-err" role="alert"></p>`, `${clave ? '<button class="pn-b" data-a="quitaclave">Quitarla</button>' : ''}<button class="pn-b p" data-a="clave">${clave ? 'Cambiar contraseña' : 'Poner contraseña'}</button>`) + '</div>';
   },
 };
@@ -171,7 +172,7 @@ function marco() {
 }
 function pinta() {
   P.viejo = false;
-  if (!entra()) { box.innerHTML = `<div class="pn-puerta"><h1>Panel privado</h1><p>${db === undefined ? 'Cargando...' : permitido ? 'Tu correo está autorizado. Falta que el dueño comparta esta web contigo en Claude como Editor.' : 'Inicia sesión en la web con un correo autorizado para entrar.'}</p><a class="pn-b" href="#inicio">Volver a la web</a></div>`; return; }
+  if (!entra()) { if (hoja.open) hoja.close(); box.innerHTML = `<div class="pn-puerta"><h1>Panel privado</h1><p>${db === undefined ? 'Cargando...' : permitido ? 'Tu correo está autorizado. Falta que el dueño comparta esta web contigo en Claude como Editor.' : sesion ? 'Este correo no tiene permiso para entrar.' : 'Inicia sesión con un correo que tenga permiso.'}</p>${yo && !sesion ? '<button class="pn-b p" data-a-cuenta="entra">Iniciar sesión</button>' : ''}<a class="pn-b" href="#inicio">Volver a la web</a></div>`; return; }
   if (!claveLista) { box.innerHTML = '<div class="pn-puerta"><p>Cargando...</p></div>'; return; }
   if (cerrado()) {
     if (!$('#pw-in')) box.innerHTML = `<form class="pn-puerta" id="pn-entra"><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><h1>Panel privado</h1><label class="pn-f">Contraseña del panel<input id="pw-in" type="password" autocomplete="current-password" required></label><p class="pn-err" role="alert"></p><button class="pn-b p">Entrar</button>${dueno ? '<button type="button" class="pn-l" data-a="olvido">He olvidado la contraseña</button>' : ''}<a class="pn-l" href="#inicio">Volver a la web</a></form>`;
@@ -316,10 +317,10 @@ COBRO.esDueno = () => admin;
 const ct = Object.assign(document.createElement('dialog'), { className: 'cuenta' }); ct.setAttribute('aria-label', 'Tu cuenta'); document.body.append(ct);
 async function mirasesion() {
   const s = sesion; permitido = !!s && (P.huellas || []).includes(await cifra(s, 'manhu')); if (s !== sesion) return mirasesion();
-  $('.panel-btn').hidden = !(dueno || permitido); ruta();
+  $('.panel-btn').hidden = !puede(); ruta();
 }
 function pintaSesion() {
-  $$('[data-a-cuenta]').forEach(e => { const t = sesion ? 'Mi cuenta' : 'Crear cuenta'; if (e.matches('a')) e.textContent = t; else { $('span', e).textContent = t; e.setAttribute('aria-label', t); e.title = t; e.classList.toggle('dentro', !!sesion); } });
+  $$('[data-a-cuenta]:not(.pn-b)').forEach(e => { const t = sesion ? 'Mi cuenta' : 'Crear cuenta'; if (e.matches('a')) e.textContent = t; else { $('span', e).textContent = t; e.setAttribute('aria-label', t); e.title = t; e.classList.toggle('dentro', !!sesion); } });
   if (sesion) for (const [id, k] of [['p-nombre', 'nombre'], ['p-tel', 'tel'], ['p-calle', 'calle'], ['p-piso', 'piso'], ['p-cp', 'cp'], ['p-ciudad', 'ciudad']]) { const e = $('#' + id); if (!e.value && cuentaD[k]) e.value = cuentaD[k]; }
   mirasesion();
 }
@@ -328,14 +329,14 @@ function verCuenta(modo) {
   const top = '<div class="ct-top"><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><button data-ct="cierra" aria-label="Cerrar">×</button></div>';
   if (sesion) {
     const L = Object.entries(datos[yo]?.p || {}).filter(([, o]) => o?.t).map(([c, o]) => ({ ...o, c })).sort((a, b) => b.t - a.t).slice(0, 8);
-    ct.innerHTML = top + `<div class="ct-c"><h2>Hola, ${esc(cuentaD.nombre)}</h2><p>${esc(sesion)}</p><div><h3>Mis pedidos</h3>${L.map(o => `<div class="ct-p"><span>${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}<small>${esc(o.c)} · ${dia(o.t)} · ${eur(o.total)}</small></span><span>${est(o)}</span></div>`).join('') || '<p>Aquí verás tus pedidos y por dónde van.</p>'}</div>${dueno || permitido ? '<a class="btn yellow" href="#panel" data-ct="cierra">Ir al panel</a>' : ''}<button class="pg-link" data-ct="sal">Cerrar sesión</button></div>`;
+    ct.innerHTML = top + `<div class="ct-c"><h2>Hola, ${esc(cuentaD.nombre)}</h2><p>${esc(sesion)}</p><div><h3>Mis pedidos</h3>${L.map(o => `<div class="ct-p"><span>${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}<small>${esc(o.c)} · ${dia(o.t)} · ${eur(o.total)}</small></span><span>${est(o)}</span></div>`).join('') || '<p>Aquí verás tus pedidos y por dónde van.</p>'}</div>${puede() ? '<a class="btn yellow" href="#panel" data-ct="cierra">Ir al panel</a>' : ''}<button class="pg-link" data-ct="sal">Cerrar sesión</button></div>`;
   } else {
     const nueva = modo !== 'entra', c = (id, t, x) => `<label>${t}<input id="${id}" required ${x}></label>`;
     ct.innerHTML = top + `<div class="ct-t" role="tablist"><button type="button" role="tab" aria-selected="${nueva}" data-ct="crea">Crear cuenta</button><button type="button" role="tab" aria-selected="${!nueva}" data-ct="entra">Iniciar sesión</button></div><form class="ct-c" data-nueva="${nueva ? 1 : ''}"><h2>${nueva ? 'Crea tu cuenta' : 'Inicia sesión'}</h2><p>${nueva ? 'No hace falta para pedir. Sirve para guardar tus datos y ver tus pedidos.' : 'Entra para ver tus pedidos y no volver a escribir tus datos.'}</p>${nueva ? c('ct-nombre', 'Nombre', 'maxlength="60" autocomplete="name"') + c('ct-tel', 'Teléfono', 'type="tel" pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"') : ''}${c('ct-mail', 'Gmail o correo', 'type="email" maxlength="120" autocomplete="username"')}${c('ct-pw', 'Contraseña', `type="password" minlength="6" maxlength="80" autocomplete="${nueva ? 'new-password' : 'current-password'}"`)}<p class="err" role="alert"></p><button class="btn red">${nueva ? 'Crear cuenta' : 'Entrar'}</button><button type="button" class="pg-link" data-ct="${nueva ? 'entra">¿Ya tienes cuenta? Inicia sesión' : cuentaD ? 'olvido">He olvidado la contraseña' : 'crea">¿No tienes cuenta? Créala'}</button></form>`;
   }
   if (!ct.open) ct.showModal();
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-a-cuenta]')) { e.preventDefault(); verCuenta(); } });
+document.addEventListener('click', e => { if (e.target.closest('[data-a-cuenta]')) { e.preventDefault(); verCuenta(e.target.closest('[data-a-cuenta]').dataset.aCuenta); } });
 ct.addEventListener('click', e => {
   const a = e.target === ct ? 'cierra' : e.target.closest('[data-ct]')?.dataset.ct; if (!a) return;
   if (a === 'cierra') ct.close(); if (a === 'sal') { ponSesion(''); ct.close(); toast('Sesión cerrada'); } if (a === 'entra') verCuenta('entra'); if (a === 'crea') verCuenta();
