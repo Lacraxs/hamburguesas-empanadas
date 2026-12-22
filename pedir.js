@@ -83,7 +83,7 @@ async function confirma() {
   P_enviando = b.disabled = true; b.textContent = 'Enviando...';
   try {
     if (guardado) o = await enviaPedido(o);
-    pedido = {}; pintaPedido(); $('[name=nota]', form).value = ''; listo(o, guardado);
+    pedido = {}; pintaPedido(); $('[name=nota]', form).value = ''; $('[name=pago]:checked', form).checked = false; listo(o, guardado);
   } catch { ve(2); err('No se ha podido enviar el pedido. Prueba otra vez.'); }
   P_enviando = b.disabled = false;
 }
