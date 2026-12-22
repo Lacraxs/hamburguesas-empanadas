@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Man.hu | Hamburguesas y empanadas</title>
-<meta name="claude:search" content="Web de un restaurante de hamburguesas y empanadas: portada con fotos, carta con pedido y reservas de mesa. Incluye un panel para el dueño con pedidos, reservas, carta, clientes y ajustes. Diseño oscuro con acentos rojos y amarillos.">
+<meta name="claude:search" content="Web de un restaurante de hamburguesas y empanadas: portada con fotos, carta con pedido y reservas de mesa. Al pedir se rellenan los datos de entrega y se elige efectivo, Bizum o transferencia. Incluye un panel para el dueño con pedidos, reservas, carta, clientes y ajustes. Diseño oscuro con acentos rojos y amarillos.">
 <meta name="description" content="Hamburguesa con nueve ingredientes y patatas fritas incluidas, y empanadas de pollo, carne, y jamón y queso.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,12 +18,13 @@
 <header class="top" id="top">
   <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="Abrir menú"><span></span><span></span></button>
   <nav id="nav" aria-label="Principal">
-    <a href="#inicio">Inicio</a><a href="#hamburguesa">Hamburguesa</a><a href="#empanadas">Empanadas</a><a href="#carta">Carta</a><a href="#reservas">Reservas</a>
+    <a href="#inicio">Inicio</a><a href="#hamburguesa">Hamburguesa</a><a href="#empanadas">Empanadas</a><a href="#carta">Carta</a><a href="#reservas">Reservas</a><a href="#inicio" data-a-cuenta hidden>Iniciar sesión</a>
   </nav>
   <a class="logo" href="#inicio" data-logo></a>
   <div class="top-r">
     <a class="btn yellow sm panel-btn" href="#panel" hidden>Panel</a>
     <a class="btn red sm" href="#carta">Pedir ahora</a>
+    <button class="cta-btn" data-a-cuenta aria-label="Iniciar sesión" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></button>
     <button class="cart-btn" data-open-cart aria-label="Ver pedido">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/></svg><b data-count>0</b>
     </button>
@@ -198,19 +199,51 @@
 <dialog class="cart" aria-label="Tu pedido">
   <div class="cart-h"><h2>Tu pedido</h2><button data-close-cart aria-label="Cerrar">×</button></div>
   <div class="cart-b"><div class="cart-l"></div>
-  <form class="pide" hidden>
-    <h3>Tus datos</h3>
-    <label>Nombre<input id="p-nombre" name="nombre" required maxlength="60" autocomplete="name"></label>
-    <label>Teléfono<input id="p-tel" name="tel" type="tel" required pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"></label>
-    <label>Email (si quieres avisos)<input id="p-email" name="email" type="email" maxlength="120" autocomplete="email"></label>
-    <div class="modo" role="group" aria-label="Entrega"><label><input type="radio" name="modo" value="recoger" checked>Lo recojo</label><label><input type="radio" name="modo" value="domicilio">A domicilio</label></div>
-    <label class="dir" hidden>Dirección<input id="p-dir" name="dir" maxlength="160" autocomplete="street-address"></label>
-    <label>Nota<input id="p-nota" name="nota" maxlength="200" placeholder="Sin huevo, llamar al llegar..."></label>
-  </form></div>
-  <div class="cart-f"><p class="total"></p><button class="btn green" data-send>Enviar por WhatsApp</button><p class="msg" role="status"></p></div>
+</div>
+  <div class="cart-f"><p class="total"></p><button class="btn green" data-send>Hacer pedido</button><p class="msg" role="status"></p></div>
 </dialog>
+<!-- FINALIZAR PEDIDO -->
+<dialog class="pago" aria-label="Finalizar pedido">
+  <form id="pago-f" novalidate>
+    <div class="pg-izq">
+      <header><ol class="pg-pasos"><li><i>1</i>Tus datos</li><li><i>2</i>Pago</li><li><i>3</i>Listo</li></ol><button type="button" class="pg-x" data-pg-cierra aria-label="Cerrar">×</button></header>
+      <div class="pg-cuerpo">
+        <section data-paso-n="1">
+          <h2>¿Dónde lo quieres?</h2>
+          <div class="pg-dos">
+            <label class="pg-op"><input type="radio" name="modo" value="domicilio" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span><b>A domicilio</b><small>Te lo llevamos</small></span><i></i></label>
+            <label class="pg-op"><input type="radio" name="modo" value="recoger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></svg><span><b>Lo recojo</b><small>En el local</small></span><i></i></label>
+          </div>
+          <div class="pg-campos">
+            <label>Nombre y apellidos<input id="p-nombre" name="nombre" required maxlength="60" autocomplete="name"></label>
+            <label>Teléfono<input id="p-tel" name="tel" type="tel" required pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"></label>
+          </div>
+          <div class="pg-campos pg-dir">
+            <label class="todo">Calle y número<input id="p-calle" name="calle" required maxlength="110" autocomplete="address-line1"></label>
+            <label>Piso y puerta (si hay)<input id="p-piso" name="piso" maxlength="30" autocomplete="address-line2"></label>
+            <label>Código postal<input id="p-cp" name="cp" required inputmode="numeric" pattern="[0-9]{5}" title="Cinco cifras" maxlength="5" autocomplete="postal-code"></label>
+            <label class="todo">Ciudad<input id="p-ciudad" name="ciudad" required maxlength="60" autocomplete="address-level2"></label>
+            <label class="todo">Indicaciones (si quieres)<input id="p-indica" name="indica" maxlength="80" placeholder="El timbre no funciona, portal azul..."></label>
+          </div>
+          <div class="pg-campos"><label class="todo">Nota para la cocina (si quieres)<input id="p-nota" name="nota" maxlength="200" placeholder="Sin huevo, poco hecha..."></label></div>
+        </section>
+        <section data-paso-n="2" hidden>
+          <h2>¿Cómo quieres pagar?</h2>
+          <p class="pg-sub">Aquí no se cobra nada. Pagas directamente al local.</p>
+          <div class="pg-formas" role="radiogroup" aria-label="Forma de pago"></div>
+        </section>
+        <section data-paso-n="3" class="pg-fin" hidden></section>
+      </div>
+      <p class="pg-err" role="alert"></p>
+      <footer class="pg-pie"><button type="button" class="pg-link" data-pg-atras>Volver al carrito</button><button class="btn red" data-pg-sigue>Elegir forma de pago</button></footer>
+    </div>
+    <aside class="pg-der"><img src="img/logo.png" alt="" width="1000" height="373"><div class="pg-res"></div></aside>
+  </form>
+</dialog>
+
 <div id="panel" hidden></div>
 <script src="app.js"></script>
+<script src="pedir.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

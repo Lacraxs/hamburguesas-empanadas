@@ -75,3 +75,5 @@ body.enpanel>:not(#panel):not(dialog):not(.toast){display:none}
 }
 .pn-dos .pn-fila{grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) 128px 78px;column-gap:14px}
 @media(max-width:760px){.pn-dos .pn-fila{grid-template-columns:minmax(0,1fr) auto}}
+.pn-pago{align-items:center;border-bottom:1px solid #f0ede7}.pn-pago>span:not(.pg-logo){flex:1}.pn-pago+.pn-f{margin-top:14px}.pn-pago .pg-logo{width:52px;height:36px}#panel .pg-logo svg,.pn-hoja .pg-logo svg{width:42px;fill:revert-layer;stroke:none}
+.pn-cobro{display:flex;align-items:center;gap:12px}

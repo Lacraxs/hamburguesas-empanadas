@@ -159,10 +159,9 @@ function pintaPedido() {
   $('[data-count]').textContent = l.reduce((s, p) => s + pedido[p.id], 0);
   $('.cart-l').innerHTML = l.length ? l.map(p => `<div class="row"><img src="${foto(p)}" alt=""><div><h3>${esc(p.nombre)}</h3><small>${precio(p)}</small></div>
     <div class="qty"><button data-q="${esc(p.id)}" data-n="-1" aria-label="Quitar ${esc(p.nombre)}">−</button><b>${pedido[p.id]}</b><button data-q="${esc(p.id)}" data-n="1" aria-label="Sumar ${esc(p.nombre)}">+</button></div></div>`).join('') : '<p>Todavía no has añadido nada. Elige algo de la carta.</p>';
-  $('.pide').hidden = !enviaPedido || !l.length;
-  $('[data-send]').textContent = !abierto ? 'Pedidos cerrados ahora' : enviaPedido ? 'Hacer pedido' : 'Enviar por WhatsApp';
+  $('[data-send]').textContent = !abierto ? 'Pedidos cerrados ahora' : 'Hacer pedido';
   $('.total').textContent = !l.length ? '' : l.some(p => p.precio == null) ? 'Total: pendiente de precios' : 'Total: ' + eur(l.reduce((s, p) => s + p.precio * pedido[p.id], 0));
-  $('[data-send]').disabled = !l.length || !abierto; if (!$('.cart-f .msg.ok')) $('.cart-f .msg').textContent = '';
+  $('[data-send]').disabled = !l.length || !abierto; $('.cart-f .msg').textContent = '';
   try { localStorage.setItem('pedido', JSON.stringify(pedido)); } catch {}
 }
 function whatsapp(texto, msg) {
@@ -185,9 +184,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-close-cart]') || e.target === dlg) dlg.close();
 });
 const enPedido = () => PLATOS.filter(p => pedido[p.id] > 0);
-$('[data-send]').onclick = () => enviaPedido ? $('.pide').requestSubmit() : whatsapp('Hola, quiero pedir:\n' + enPedido().map(p => `${pedido[p.id]} x ${p.nombre}`).join('\n'), $('.cart-f .msg'));
-$('.pide').onsubmit = e => { e.preventDefault(); enviaPedido?.(Object.fromEntries(new FormData(e.target))); };
-$('.pide').onchange = () => { const d = $('[name=modo]:checked').value === 'domicilio'; $('.pide .dir').hidden = !d; $('[name=dir]').required = d; };
+$('[data-send]').onclick = () => abrePago();
 const hoy = new Date(); $('[name=dia]').min = new Date(hoy - hoy.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 $('[data-book]').onsubmit = e => { e.preventDefault(); const d = new FormData(e.target); if (enviaReserva) return enviaReserva(Object.fromEntries(d), e.target); whatsapp(`Hola, quiero reservar mesa.\nNombre: ${d.get('nombre')}\nTeléfono: ${d.get('tel')}\nPersonas: ${d.get('personas')}\nDía: ${d.get('dia')}\nHora: ${d.get('hora')}`, $('.msg', e.target)); };
 $('[data-join]').onsubmit = e => { e.preventDefault(); whatsapp(`Hola, soy ${new FormData(e.target).get('nombre')} y quiero recibir las ofertas.`, $('.msg', e.target)); };

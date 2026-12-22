@@ -2,9 +2,9 @@
    Solo funciona donde hay base de datos (la copia privada de Claude). En una web normal
    `claude` no existe: el botón Panel no sale y los pedidos van por WhatsApp. */
 {
-const P = { tab: 'inicio', est: 'todos', q: '', gmail: '', viejo: false };
-let db, user, yo, dueno = false, admin = false, assets, bajar, mcp;
-let cfg = {}, prods = {}, datos = {}, correos = {}, clave = null, claveLista = false, correosListos = false, vistos = null, fallos = 0;
+const P = { tab: 'inicio', est: 'todos', q: '', viejo: false };
+let db, user, yo, dueno = false, admin = false, assets, bajar, permitido = false;
+let cfg = {}, prods = {}, datos = {}, acceso = [], cuentaD = null, sesion = '', clave = null, claveLista = false, vistos = null, fallos = 0;
 const box = $('#panel'), hoja = Object.assign(document.createElement('dialog'), { className: 'pn-hoja' }); document.body.append(hoja);
 
 /* ---------- utilidades ---------- */
@@ -49,27 +49,21 @@ async function cuenta(o, signo) {
 }
 async function estado(o, e) {
   if (e === 'cancelado' && o.cuenta) await cuenta(o, -1);
-  await cambia(o, 'p', { estado: e, ...(e === 'cancelado' ? { cuenta: false } : {}), h: { [e]: Date.now() } });
-  if (e === 'reparto' || e === 'entregado') avisa({ ...o, estado: e }, e);
+  await cambia(o, 'p', { estado: e, ...(e === 'entregado' && o.pago === 'efectivo' ? { pagado: true } : {}), ...(e === 'cancelado' ? { cuenta: false } : {}), h: { [e]: Date.now() } });
 }
 
 enviarDesdeLaWeb();
 function enviarDesdeLaWeb() {
   // se activan cuando la base de datos está lista
-  P.pide = async f => {
-    const msg = $('.cart-f .msg'), b = $('[data-send]'), l = enPedido(); if (!l.length || !abierto || P.enviando) return;
-    if (l.some(p => p.precio == null)) return msg.textContent = 'Hay platos sin precio. Quítalos para poder pedir.';
-    P.enviando = b.disabled = true; b.textContent = 'Enviando...';
-    const prueba = enPruebas(), items = l.map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio })), c = codigo();
-    const o = { t: Date.now(), estado: 'nuevo', items, total: items.reduce((s, i) => s + i.q * i.e, 0), nombre: corta(f.nombre, 60), tel: corta(f.tel, 20), email: corta(f.email, 120).toLowerCase(), modo: f.modo === 'domicilio' ? 'domicilio' : 'recoger', dir: f.modo === 'domicilio' ? corta(f.dir, 160) : '', nota: corta(f.nota, 200), prueba, cuenta: false };
+  P.pide = async x => {
+    const l = enPedido(), prueba = enPruebas(), { c, ...resto } = x, o = { ...resto, email: sesion, prueba, cuenta: false };
+    P.enviando = true;
     try {
       await guarda('orders/' + yo, { p: { [c]: o } });
-      if (!prueba && l.some(p => p.limite != null)) try { await cuenta(o, 1); await cambia({ c, doc: yo }, 'p', { cuenta: true }); } catch {}
-      P.enviando = false; pedido = {}; $('.pide').reset(); $('.pide').onchange(); pintaPedido();
-      msg.className = 'msg ok'; msg.textContent = `Pedido ${c} recibido. ¡Gracias!`;
-      setTimeout(() => { msg.className = 'msg'; msg.textContent = ''; }, 9000);
-    } catch { pintaPedido(); msg.textContent = 'No se ha podido enviar el pedido. Prueba otra vez.'; }
-    P.enviando = false;
+      if (!prueba && l.some(p => p.limite != null)) try { await cuenta({ ...o, items: o.items.filter(i => l.find(p => p.id === i.id)?.limite != null) }, 1); await cambia({ c, doc: yo }, 'p', { cuenta: true }); } catch {}
+      if (sesion && o.modo === 'domicilio') { const g = Object.fromEntries(['calle', 'piso', 'cp', 'ciudad'].map(k => [k, corta($('#p-' + k).value, 110)])); db.doc(`data/users/${yo}/cuenta`).update(g).catch(() => {}); }
+      return { ...o, c };
+    } finally { P.enviando = false; }
   };
   P.reserva = async (f, form) => {
     const msg = $('.msg', form), b = $('.btn', form); b.disabled = true;
@@ -88,46 +82,15 @@ function aplica() {
   for (const [id, p] of Object.entries(prods)) if (!BASE.some(b => b.id === id)) l.push({ orden: 50, tipo: 'otro', nombre: 'Plato', precio: null, txt: '', ...p, id });
   PLATOS.splice(0, PLATOS.length, ...l.filter(p => !p.borrado).sort((a, b) => a.orden - b.orden));
   for (const k of ['whatsapp', 'horario']) if (cfg[k]) NEGOCIO[k] = cfg[k]; else NEGOCIO[k] = P.base[k];
+  for (const k of Object.keys(PAGOS)) COBRO[k] = cfg.pagos?.[k] !== false;
+  Object.assign(COBRO, { telBizum: cfg.telBizum || '', iban: cfg.iban || '', titular: cfg.titular || '', avisoWa: cfg.wa !== false });
   abierto = cfg.abierto !== false;
   const h = JSON.stringify([PLATOS, vendidas]);
   if (h !== huella) { huella = h; pintaCarta(); $$('[data-emps] .rv').forEach(e => e.classList.add('in')); llenaPlatos(fichas()); }
-  pintaNegocio(); if (!P.enviando) pintaPedido();
+  pintaNegocio(); if (!P.enviando) { pintaPedido(); refrescaPago(); }
   refresca();
 }
 P.base = { ...NEGOCIO };
-
-/* ---------- emails con el Gmail conectado ---------- */
-const TXT = {
-  recibido: ['Hemos recibido tu pedido {codigo}', 'Hola {nombre}:\n\nYa tenemos tu pedido {codigo}.\n\n{platos}\n\nTotal: {total}\n\nTe avisamos cuando esté en marcha.\nMan.hu'],
-  reparto: ['Tu pedido {codigo}: {estado}', 'Hola {nombre}:\n\nTu pedido {codigo} ya está: {estado}.\n\nTotal: {total}\n\nMan.hu'],
-  entregado: ['Pedido {codigo} entregado', 'Hola {nombre}:\n\nTu pedido {codigo} está entregado. ¡Gracias por pedir en Man.hu!'],
-};
-const TXTN = { recibido: 'Pedido recibido', reparto: 'Repartiendo o listo', entregado: 'Entregado' };
-const texto = ev => cfg.textos?.[ev] ? [cfg.textos[ev].a, cfg.textos[ev].t] : TXT[ev];
-const rellena = (t, o) => t.replace(/\{(\w+)\}/g, (m, k) => ({ nombre: o.nombre, codigo: o.c, total: eur(o.total), estado: est(o).toLowerCase(), platos: o.items.map(i => `${i.q} x ${i.n}`).join('\n') })[k] ?? m);
-const errorCorreo = c => c === 'server_not_connected' || c === 'nomcp' ? 'Gmail no está conectado a tu cuenta de Claude.' : c === 'needs_reauth' ? 'Hay que volver a conectar Gmail en Claude.' : c === 'approval_required' || c === 'blocked_by_policy' ? 'Falta tu permiso para enviar con Gmail.' : 'Gmail no ha podido enviar el email.';
-async function envia(para, ev, o, pre = '') {
-  if (!mcp) throw { code: 'nomcp' };
-  const [a, t] = texto(ev);
-  try { await mcp.callTool('Gmail', 'send_message', { to: [para], subject: pre + rellena(a, o), body: rellena(t, o) }); P.gmail = 'ok'; }
-  catch (e) { P.gmail = e?.code || 'error'; throw e; }
-}
-/* cada aviso se envía una sola vez, aunque el panel esté abierto en dos sitios */
-async function avisa(o, ev, otra) {
-  if (!cfg.emails || o.prueba || !esCorreo(o.email) || !mcp) return;
-  const r = db.doc(`correos/${o.c}-${ev}`);
-  try {
-    if (!(await r.acquire({ holder: P.id, ttlMs: 60000 })).acquired) return;
-    const d = lee(await r.get()); if (d?.fin && !(otra && d.fin === 'error')) return;
-    await r.set({ fin: 'enviando', c: o.c, ev, para: o.email, t: Date.now() });
-    try { await envia(o.email, ev, o); await r.update({ fin: 'enviado' }); } catch (e) { await r.update({ fin: 'error', err: e?.code || 'error' }); }
-  } catch {}
-}
-P.id = 't' + Math.random().toString(36).slice(2);
-function avisaNuevos() {
-  if (!cfg.emails || !correosListos || !visible()) return;
-  pedidos().filter(o => o.t > cfg.emails && o.estado !== 'cancelado' && !correos[o.c + '-recibido']).forEach(o => avisa(o, 'recibido'));
-}
 
 /* ---------- aviso de pedido nuevo ---------- */
 let ac;
@@ -135,7 +98,7 @@ function pita() { try { ac ||= new (window.AudioContext || window.webkitAudioCon
 function mira() {
   const t = [...pedidos(), ...reservas()], ids = new Set(t.map(x => x.c));
   if (vistos && cfg.aviso !== false) { const n = t.find(x => !vistos.has(x.c)); if (n && visible()) { pita(); toast(n.items ? `Pedido nuevo: ${n.c}, ${eur(n.total)}` : `Reserva nueva: ${n.nombre}`); } }
-  vistos = ids; avisaNuevos();
+  vistos = ids;
 }
 
 /* ---------- contraseña del panel ---------- */
@@ -147,12 +110,13 @@ const cerrado = () => clave && pase !== clave.h.slice(0, 20);
 
 /* ---------- pantallas ---------- */
 const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['reservas', 'Reservas'], ['carta', 'Carta'], ['clientes', 'Clientes'], ['ajustes', 'Ajustes']];
-const visible = () => !box.hidden && admin && !cerrado();
+const entra = () => dueno || (admin && permitido);
+const visible = () => !box.hidden && entra() && !cerrado();
 const cab = (t, s, b = '') => `<div class="pn-cab"><div><h1>${t}</h1><p>${s}</p></div><div class="pn-acc">${b}</div></div>`;
 const vacio = (i, t, s) => `<div class="pn-vacio">${ic(i)}<b>${t}</b><p>${s}</p></div>`;
 const caja = (id, icono, t, extra, cuerpo, pie = '') => `<section class="pn-caja" id="caja-${id}"><header>${ic(icono)}<h2>${t}</h2>${extra}</header><div class="pn-cu">${cuerpo}</div>${pie ? `<footer>${pie}</footer>` : ''}</section>`;
 const inter = (id, on, t, a) => `<label class="pn-sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} data-c="${a}"><i></i><span>${t}</span></label>`;
-const filaP = o => `<button class="pn-fila" data-a="ver" data-id="${esc(o.c)}"><span><b>${esc(o.nombre)}</b><small>${esc(o.c)} · ${dia(o.t)}, ${hora(o.t)}</small></span><span class="pn-que">${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}</span><span class="pn-est">${o.prueba ? pill('Prueba', 'gris') : ''}${pill(est(o), COL[o.estado])}</span><strong>${eur(o.total)}</strong></button>`;
+const filaP = o => `<button class="pn-fila" data-a="ver" data-id="${esc(o.c)}"><span><b>${esc(o.nombre)}</b><small>${esc(o.c)} · ${dia(o.t)}, ${hora(o.t)}${PAGOS[o.pago] ? ' · ' + PAGOS[o.pago].n : ''}</small></span><span class="pn-que">${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}</span><span class="pn-est">${o.prueba ? pill('Prueba', 'gris') : ''}${pill(est(o), COL[o.estado])}</span><strong>${eur(o.total)}</strong></button>`;
 
 const V = {
   inicio() {
@@ -192,16 +156,15 @@ const V = {
     return cab('Clientes', 'Quién te pide, cuánto y cuándo.') + `<section class="pn-caja">${L.length ? `<div class="pn-filas">${L.map(c => `<div class="pn-fila cli"><span><b>${esc(c.nombre)}</b><small>${esc(c.tel)}${c.email ? ' · ' + esc(c.email) : ''}</small></span><span class="pn-que">Último: ${dia(c.t)}</span><span class="pn-est">${c.prueba ? pill('Prueba', 'gris') : ''}${pill(c.n === 1 ? '1 pedido' : c.n + ' pedidos')}</span><strong>${eur(c.total)}</strong></div>`).join('')}</div>` : vacio('clientes', 'Aún no hay clientes', 'Aparecerán aquí con su primer pedido.')}</section>`;
   },
   ajustes() {
-    const T = pedidos().filter(o => o.prueba).length + reservas().filter(r => r.prueba).length, ch = (b, t) => `<div class="pn-ch ${b ? 'si' : ''}">${b ? ic('ok') : '<i></i>'}${t}</div>`, n = Object.values(correos).length;
+    const T = pedidos().filter(o => o.prueba).length + reservas().filter(r => r.prueba).length, ch = (b, t) => `<div class="pn-ch ${b ? 'si' : ''}">${b ? ic('ok') : '<i></i>'}${t}</div>`;
     const campo = (id, t, v, x = '') => `<label class="pn-f">${t}<input id="${id}" value="${esc(v)}" ${x}></label>`;
-    return cab('Ajustes', 'El local, los avisos, las pruebas y los accesos.') + '<div class="pn-tres">'
+    return cab('Ajustes', 'El local, los avisos, los pagos y los accesos.') + '<div class="pn-tres">'
       + caja('local', 'tienda', 'Datos del local', '', campo('aj-wa', 'WhatsApp', cfg.whatsapp || P.base.whatsapp, 'inputmode="tel" placeholder="600 000 000"') + campo('aj-hor', 'Horario', cfg.horario || '', 'placeholder="De martes a domingo, de 20:00 a 24:00" maxlength="140"'), '<button class="pn-b p" data-a="local">Guardar</button>')
-      + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Aviso en el panel<small>Suena y sale un mensaje cuando entra un pedido o una reserva.</small>', 'aviso') + inter('aj-em', !!cfg.emails, 'Emails al cliente<small>Al recibir el pedido, al salir y al entregarlo. Salen de tu Gmail, con el panel abierto y solo si el cliente deja su email.</small>', 'emails') + '<p class="pn-nota">En cocina, Repartiendo y Entregado los marcas tú dentro de cada pedido.</p>')
-      + caja('prueba', 'correo', 'Email de prueba', P.gmail === 'ok' ? pill('Gmail', 'ver') : P.gmail ? pill('Revisar', 'rojo') : '', `<label class="pn-f">Qué email<select id="em-ev">${Object.entries(TXTN).map(([k, t]) => `<option value="${k}" ${P.ev === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${campo('em-para', 'Enviar a', P.para || '', 'type="email" placeholder="tucorreo@gmail.com"')}${P.gmail && P.gmail !== 'ok' ? `<p class="pn-err">${errorCorreo(P.gmail)}</p>` : ''}<p><button class="pn-l" data-a="textos">Editar texto</button> <button class="pn-l" data-a="bandeja">Bandeja (${n})</button></p>`, '<button class="pn-b p" data-a="mailprueba">Enviar prueba</button>')
+      + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Que suene en el panel<small>Suena y sale un mensaje cuando entra un pedido o una reserva, con el panel abierto.</small>', 'aviso') + inter('aj-wsp', cfg.wa !== false, 'Que llegue el pedido al WhatsApp<small>Al terminar, el cliente tiene un botón con el pedido ya escrito y te lo envía al WhatsApp del local.</small>', 'wa') + (cfg.whatsapp || P.base.whatsapp ? '' : '<p class="pn-err">Falta poner el WhatsApp en Datos del local.</p>'))
+      + caja('cobros', 'tarjeta', 'Formas de pago', '', Object.entries(PAGOS).map(([k, p]) => `<label class="pn-sw pn-pago">${logoPago(k)}<span>${p.n}</span><input type="checkbox" id="pg-${k}" ${COBRO[k] ? 'checked' : ''} data-c="pago" data-v="${k}"><i></i></label>`).join('') + campo('aj-biz', 'Teléfono de Bizum', cfg.telBizum || '', 'inputmode="tel" placeholder="600 000 000"') + campo('aj-iban', 'IBAN para transferencias', cfg.iban || '', 'placeholder="ES00 0000 0000 0000 0000 0000" autocomplete="off"') + campo('aj-tit', 'Titular de la cuenta', cfg.titular || '', 'maxlength="80" autocomplete="off"') + '<p class="pn-nota">El cliente ve estos datos al terminar su pedido.</p>', '<button class="pn-b p" data-a="cobros">Guardar</button>')
       + caja('pruebas', 'prueba', 'Pruebas', enPruebas() ? pill('Activo', 'azul') : '', ch(PLATOS.length && PLATOS.every(p => p.precio != null), 'Todos los platos con precio') + ch(cfg.whatsapp || P.base.whatsapp, 'WhatsApp del local') + ch(cfg.horario, 'Horario') + ch(abierto, 'Pedidos abiertos') + inter('aj-pru', enPruebas(), 'Mis pedidos de la web son de prueba<small>No cuentan en las ventas ni en los límites.</small>', 'pruebas'), `<button class="pn-b d" data-a="limpia" ${T ? '' : 'disabled'}>Borrar pruebas (${T})</button><button class="pn-b p" data-a="prueba">Pedido de prueba</button>`)
-      + caja('permisos', 'clientes', 'Permisos del panel', '', `<div class="pn-li"><span><b>Propietario</b><small>Tu cuenta de Claude</small></span>${pill('Total', 'ama')}</div><p class="pn-nota">Para que entre alguien de tu equipo, pulsa Compartir en Claude, escribe su correo y ponle permiso de Editor. Cuando abra la web le saldrá el botón Panel. Un Editor también puede cambiar la web.</p>`)
-      + caja('seguridad', 'escudo', 'Seguridad', clave ? pill('Protegido', 'ver') : pill('Sin contraseña', 'ama'), `<p class="pn-nota">Contraseña del panel, aparte de la de tu cuenta. Se pide cada vez que se abre la web.</p><form id="f-clave" onsubmit="return false">${clave ? campo('pw0', 'Contraseña actual', '', 'type="password" autocomplete="current-password"') : ''}${campo('pw1', 'Nueva contraseña', '', 'type="password" autocomplete="new-password"')}${campo('pw2', 'Repítela', '', 'type="password" autocomplete="new-password"')}</form><p class="pn-err" id="pw-err" role="alert"></p>`, `${clave ? '<button class="pn-b" data-a="quitaclave">Quitarla</button>' : ''}<button class="pn-b p" data-a="clave">${clave ? 'Cambiar contraseña' : 'Poner contraseña'}</button>`)
-      + caja('stripe', 'tarjeta', 'Pagos con Stripe', pill('Sin conectar', 'ama'), '<p class="pn-nota">Ahora se paga al recoger o al recibir el pedido.</p><ol class="pn-ol"><li>Crea tu cuenta en Stripe y activa tarjeta, Apple Pay y Google Pay.</li><li>Pon la web en tu dominio con un servidor de pagos.</li><li>Stripe confirma el pago y el pedido sale como pagado.</li></ol>') + '</div>';
+      + caja('permisos', 'clientes', 'Permisos del panel', pill(acceso.length + 1, 'azul'), `<div class="pn-li"><span><b>Propietario</b><small>Tu cuenta de Claude</small></span>${pill('Total', 'ama')}</div>${acceso.map(m => `<div class="pn-li"><span><b>Equipo</b><small>${esc(m)}</small></span><button class="pn-l" data-a="quitaacceso" data-id="${esc(m)}" data-seguro="1">Quitar</button></div>`).join('')}<form id="f-acceso">${campo('ac-mail', 'Añadir un Gmail', '', 'type="email" placeholder="correo@gmail.com" autocomplete="off"')}</form><p class="pn-nota">Cuando inicie sesión en la web con ese correo le sale el botón Panel. En esta copia de Claude, además, tienes que pulsar Compartir y ponerlo como Editor.</p>`, '<button class="pn-b p" data-a="daacceso">Dar acceso</button>')
+      + caja('seguridad', 'escudo', 'Seguridad', clave ? pill('Protegido', 'ver') : pill('Sin contraseña', 'ama'), `<p class="pn-nota">Contraseña del panel, aparte de la de tu cuenta. Se pide cada vez que se abre la web.</p><form id="f-clave" onsubmit="return false">${clave ? campo('pw0', 'Contraseña actual', '', 'type="password" autocomplete="current-password"') : ''}${campo('pw1', 'Nueva contraseña', '', 'type="password" autocomplete="new-password"')}${campo('pw2', 'Repítela', '', 'type="password" autocomplete="new-password"')}</form><p class="pn-err" id="pw-err" role="alert"></p>`, `${clave ? '<button class="pn-b" data-a="quitaclave">Quitarla</button>' : ''}<button class="pn-b p" data-a="clave">${clave ? 'Cambiar contraseña' : 'Poner contraseña'}</button>`) + '</div>';
   },
 };
 function clientes() {
@@ -223,7 +186,7 @@ function marco() {
 }
 function pinta() {
   P.viejo = false;
-  if (!admin) { box.innerHTML = `<div class="pn-puerta"><h1>Panel privado</h1><p>${db === undefined ? 'Cargando...' : 'Esta cuenta no tiene permiso para entrar en el panel.'}</p><a class="pn-b" href="#inicio">Volver a la web</a></div>`; return; }
+  if (!entra()) { box.innerHTML = `<div class="pn-puerta"><h1>Panel privado</h1><p>${db === undefined ? 'Cargando...' : permitido ? 'Tu correo está autorizado. Falta que el dueño comparta esta web contigo en Claude como Editor.' : 'Inicia sesión en la web con un correo autorizado para entrar.'}</p><a class="pn-b" href="#inicio">Volver a la web</a></div>`; return; }
   if (!claveLista) { box.innerHTML = '<div class="pn-puerta"><p>Cargando...</p></div>'; return; }
   if (cerrado()) {
     if (!$('#pw-in')) box.innerHTML = `<form class="pn-puerta" id="pn-entra"><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><h1>Panel privado</h1><label class="pn-f">Contraseña del panel<input id="pw-in" type="password" autocomplete="current-password" required></label><p class="pn-err" role="alert"></p><button class="pn-b p">Entrar</button>${dueno ? '<button type="button" class="pn-l" data-a="olvido">He olvidado la contraseña</button>' : ''}<a class="pn-l" href="#inicio">Volver a la web</a></form>`;
@@ -239,7 +202,7 @@ function refresca() { if (box.hidden) return; if (P.tab === 'pedidos' && $('#pn-
 function ruta() {
   const v = location.hash === '#panel', antes = !box.hidden;
   box.hidden = !v; document.body.classList.toggle('enpanel', v);
-  if (v) { if (dlg.open) dlg.close(); pinta(); if (!antes) scrollTo(0, 0); avisaNuevos(); }
+  if (v) { if (dlg.open) dlg.close(); pinta(); if (!antes) scrollTo(0, 0); }
   else if (antes) { if (hoja.open) hoja.close(); dispatchEvent(new Event('resize')); $(location.hash || '#inicio')?.scrollIntoView(); }
 }
 addEventListener('hashchange', ruta);
@@ -252,7 +215,7 @@ function verPedido(c) {
   const o = buscaP(c); if (!o) return hoja.close(); const w = waCliente(o.tel), s = SIG[o.estado];
   abre(hcab(esc(o.c)) + `<p class="pn-est">${pill(est(o), COL[o.estado])}${o.prueba ? pill('Prueba', 'gris') : ''}<span>${dia(o.t)}, ${hora(o.t)}</span></p>
     <ul class="pn-items">${o.items.map(i => `<li><span>${i.q | 0} x ${esc(i.n)}</span><b>${eur(i.q * i.e)}</b></li>`).join('')}<li class="t"><span>Total</span><b>${eur(o.total)}</b></li></ul>
-    <dl><dt>Cliente</dt><dd>${esc(o.nombre)}</dd><dt>Teléfono</dt><dd>${esc(o.tel)}</dd>${o.email ? `<dt>Email</dt><dd>${esc(o.email)}</dd>` : ''}<dt>Entrega</dt><dd>${o.modo === 'domicilio' ? 'A domicilio: ' + esc(o.dir) : 'Lo recoge en el local'}</dd>${o.nota ? `<dt>Nota</dt><dd>${esc(o.nota)}</dd>` : ''}</dl><p class="pn-err" role="alert"></p>
+    <dl><dt>Cliente</dt><dd>${esc(o.nombre)}</dd><dt>Teléfono</dt><dd>${esc(o.tel)}</dd>${o.email ? `<dt>Cuenta</dt><dd>${esc(o.email)}</dd>` : ''}${PAGOS[o.pago] ? `<dt>Pago</dt><dd class="pn-cobro">${logoPago(o.pago)}<span>${PAGOS[o.pago].n}<br>${pill(o.pagado ? 'Cobrado' : 'Sin cobrar', o.pagado ? 'ver' : 'ama')} <button class="pn-l" data-a="cobrado" data-id="${esc(o.c)}">${o.pagado ? 'Desmarcar' : 'Marcar cobrado'}</button></span></dd>` : ''}<dt>Entrega</dt><dd>${o.modo === 'domicilio' ? 'A domicilio: ' + esc(o.dir) : 'Lo recoge en el local'}</dd>${o.nota ? `<dt>Nota</dt><dd>${esc(o.nota)}</dd>` : ''}</dl><p class="pn-err" role="alert"></p>
     <footer>${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="${s[0]}">${sigTxt(o)}</button>` : ''}${w ? `<a class="pn-b" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(`Hola ${o.nombre}, te escribimos de Man.hu por tu pedido ${o.c}.`)}">WhatsApp al cliente</a>` : ''}${s ? `<button class="pn-b d" data-a="paso" data-id="${esc(o.c)}" data-v="cancelado" data-seguro="1">Cancelar pedido</button>` : `<button class="pn-b d" data-a="borrapedido" data-id="${esc(o.c)}" data-seguro="1">Borrar</button>`}</footer>`);
 }
 let fotoNueva = null;
@@ -272,17 +235,15 @@ async function encoge(file) {
   const i = await createImageBitmap(file), k = Math.min(1, 1100 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
   const png = file.type !== 'image/jpeg'; return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(), png ? 'image/webp' : 'image/jpeg', .86));
 }
-function verTextos(ev) {
-  const [a, t] = texto(ev);
-  abre(hcab('Texto: ' + TXTN[ev]) + `<label class="pn-f">Asunto<input id="tx-a" maxlength="140" value="${esc(a)}"></label><label class="pn-f">Mensaje<textarea id="tx-t" rows="10" maxlength="2000">${esc(t)}</textarea></label><p class="pn-nota">Se rellenan solos: {nombre} {codigo} {platos} {total} {estado}</p><p class="pn-err" role="alert"></p><footer><button class="pn-b p" data-a="guardatexto" data-id="${ev}">Guardar</button></footer>`);
-}
-
 /* ---------- acciones ---------- */
+const ibanBien = i => /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(i) && (i.slice(0, 2) !== 'ES' || i.length === 24) && [...(i.slice(4) + i.slice(0, 4))].map(c => parseInt(c, 36)).join('').match(/.{1,7}/g).reduce((r, x) => +(String(r) + x) % 97, 0) === 1;
+/* la lista de correos solo la ve quien puede editar; la web usa una huella de cada uno */
+async function guardaAcceso(l) { await db.doc('config/acceso').set({ h: await Promise.all(l.map(m => cifra(m, 'manhu'))) }); await db.doc('private/acceso').set({ l }); }
 const cfgSet = x => guarda('config/site', x);
 const dePrueba = async () => {
   const l = PLATOS.filter(p => sePide(p) && p.precio != null).slice(0, 2); if (!l.length) return toast('Pon precio a algún plato primero');
   const items = l.map((p, i) => ({ id: p.id, n: p.nombre, q: i + 1, e: p.precio })), n = new Date();
-  await guarda('orders/panel-' + n.getFullYear() + '-' + (n.getMonth() + 1), { p: { [codigo()]: { t: Date.now(), estado: 'nuevo', items, total: items.reduce((s, i) => s + i.q * i.e, 0), nombre: 'Cliente de prueba', tel: '600 000 000', email: '', modo: 'recoger', dir: '', nota: '', prueba: true, cuenta: false } } });
+  await guarda('orders/panel-' + n.getFullYear() + '-' + (n.getMonth() + 1), { p: { [codigo()]: { t: Date.now(), estado: 'nuevo', items, total: items.reduce((s, i) => s + i.q * i.e, 0), nombre: 'Cliente de prueba', tel: '600 000 000', email: '', modo: 'recoger', dir: '', nota: '', pago: 'efectivo', pagado: false, prueba: true, cuenta: false } } });
 };
 const A = {
   tab: d => { P.tab = d.id; pinta(); scrollTo(0, 0); },
@@ -306,15 +267,14 @@ const A = {
     let w = $('#aj-wa').value.replace(/\D/g, ''); if (w.length === 9) w = '34' + w; if (w && (w.length < 10 || w.length > 15)) return toast('Revisa el número de WhatsApp');
     await cfgSet({ whatsapp: w, horario: corta($('#aj-hor').value, 140) }); limpio(); toast('Guardado');
   },
-  textos: () => verTextos($('#em-ev').value),
-  guardatexto: async d => { const a = $('#tx-a').value.trim(), t = $('#tx-t').value.trim(); if (!a || !t) return err('Escribe el asunto y el mensaje.'); await cfgSet({ textos: { [d.id]: { a, t } } }); hoja.close(); toast('Texto guardado'); },
-  bandeja: () => { const L = Object.entries(correos).sort((a, b) => b[1].t - a[1].t); abre(hcab('Bandeja de emails') + (L.length ? L.map(([, m]) => `<div class="pn-li"><span><b>${esc(m.para)}</b><small>${esc(m.c)} · ${esc(TXTN[m.ev])} · ${dia(m.t)}, ${hora(m.t)}</small></span>${m.fin === 'error' ? `<button class="pn-l" data-a="reenvia" data-id="${esc(m.c)}" data-v="${esc(m.ev)}">Reintentar</button>` : pill(m.fin === 'enviado' ? 'Enviado' : 'Enviando', m.fin === 'enviado' ? 'ver' : 'ama')}</div>`).join('') : vacio('correo', 'No hay emails', 'Aquí salen los que se envían a tus clientes.'))); },
-  reenvia: async d => { const o = buscaP(d.id); hoja.close(); if (!o) return toast('Ese pedido ya no existe'); if (!cfg.emails) return toast('Activa antes los emails al cliente'); await avisa(o, d.v, true); toast(P.gmail === 'ok' ? 'Email enviado' : errorCorreo(P.gmail)); },
-  mailprueba: async () => {
-    P.ev = $('#em-ev').value; P.para = $('#em-para').value.trim(); if (!esCorreo(P.para)) return toast('Escribe el correo donde quieres recibirlo');
-    const p = PLATOS.find(p => p.precio != null), o = { c: 'MH-PRUEBA', nombre: 'Cliente', estado: P.ev === 'recibido' ? 'nuevo' : P.ev, modo: 'domicilio', total: p?.precio || 0, items: p ? [{ q: 1, n: p.nombre }] : [] };
-    try { await envia(P.para, P.ev, o, '[PRUEBA] '); toast('Email de prueba enviado'); } catch { toast(errorCorreo(P.gmail)); } limpio(); pinta();
+  cobros: async () => {
+    const iban = $('#aj-iban').value.replace(/\s/g, '').toUpperCase(); if (iban && !ibanBien(iban)) return toast('Revisa el IBAN, hay algún número mal');
+    const b = $('#aj-biz').value.trim(); if (b && !/^[0-9+ ]{9,16}$/.test(b)) return toast('Revisa el teléfono de Bizum');
+    await cfgSet({ telBizum: b, iban: iban.replace(/(.{4})(?=.)/g, '$1 '), titular: corta($('#aj-tit').value, 80) }); limpio(); toast('Guardado');
   },
+  daacceso: async () => { const m = $('#ac-mail').value.trim().toLowerCase(); if (!esCorreo(m)) return toast('Escribe un correo válido'); if (acceso.includes(m)) return toast('Ese correo ya tiene acceso'); await guardaAcceso([...acceso, m]); limpio(); toast('Acceso añadido'); },
+  quitaacceso: async d => { await guardaAcceso(acceso.filter(m => m !== d.id)); toast('Acceso quitado'); },
+  cobrado: async d => { const o = buscaP(d.id); await cambia(o, 'p', { pagado: !o.pagado }); verPedido(d.id); },
   limpia: async () => {
     for (const [doc, d] of Object.entries(datos)) { const x = {}; for (const k of ['p', 'r']) for (const [c, v] of Object.entries(d[k] || {})) if (v?.prueba) (x[k] ||= {})[c] = null; if (x.p || x.r) await db.doc('orders/' + doc).update(x); }
     toast('Pruebas borradas');
@@ -328,7 +288,7 @@ const A = {
   olvido: async () => { await db.doc('private/clave').delete(); toast('Contraseña quitada. Puedes poner otra en Ajustes.'); },
   csv: async () => {
     const q = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, L = filtrados(); if (!L.length) return toast('No hay pedidos que exportar');
-    const t = '\ufeff' + [['Código', 'Fecha', 'Hora', 'Estado', 'Cliente', 'Teléfono', 'Email', 'Entrega', 'Dirección', 'Platos', 'Total', 'Prueba'], ...L.map(o => [o.c, new Date(o.t).toLocaleDateString('es-ES'), hora(o.t), est(o), o.nombre, o.tel, o.email, o.modo, o.dir, o.items.map(i => `${i.q} x ${i.n}`).join(', '), o.total.toFixed(2).replace('.', ','), o.prueba ? 'Sí' : 'No'])].map(r => r.map(q).join(';')).join('\r\n');
+    const t = '\ufeff' + [['Código', 'Fecha', 'Hora', 'Estado', 'Cliente', 'Teléfono', 'Email', 'Entrega', 'Dirección', 'Platos', 'Total', 'Pago', 'Cobrado', 'Prueba'], ...L.map(o => [o.c, new Date(o.t).toLocaleDateString('es-ES'), hora(o.t), est(o), o.nombre, o.tel, o.email, o.modo, o.dir, o.items.map(i => `${i.q} x ${i.n}`).join(', '), o.total.toFixed(2).replace('.', ','), PAGOS[o.pago]?.n || '', o.pagado ? 'Sí' : 'No', o.prueba ? 'Sí' : 'No'])].map(r => r.map(q).join(';')).join('\r\n');
     try { await bajar.save({ filename: 'pedidos-manhu.csv', data: t }); } catch (e) { if (e?.code !== 'declined') toast('No se ha podido exportar'); }
   },
 };
@@ -336,7 +296,7 @@ const limpio = () => { $$('#pn-main .sucio').forEach(e => e.classList.remove('su
 async function pulsa(e) {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const d = b.dataset;
   if ((d.seguro || ['limpia', 'resborra', 'olvido'].includes(d.a)) && !d.si) { d.si = 1; const t = b.textContent; b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(() => { if (b.isConnected && d.si) { delete d.si; b.textContent = t; } }, 4000); return; }
-  if (P.ocupado) return; const larga = !['tab', 'est', 'ver', 'cierra', 'plato', 'textos', 'bandeja'].includes(d.a); if (larga) { P.ocupado = true; b.disabled = true; }
+  if (P.ocupado) return; const larga = !['tab', 'est', 'ver', 'cierra', 'plato'].includes(d.a); if (larga) { P.ocupado = true; b.disabled = true; }
   try { await A[d.a](d, b); } catch (x) { console.error(x); const t = 'No se ha podido guardar. Prueba otra vez.'; hoja.open ? err(t) : toast(t); }
   if (larga) { P.ocupado = false; b.disabled = false; }
 }
@@ -349,15 +309,16 @@ box.addEventListener('change', async e => {
     if (c === 'dispo') await guarda('products/' + e.target.closest('.pn-plato').dataset.p, { off: !on });
     if (c === 'aviso') await cfgSet({ aviso: on });
     if (c === 'pruebas') await cfgSet({ pruebas: on });
-    if (c === 'emails') await cfgSet({ emails: on ? Date.now() : 0 });
+    if (c === 'wa') await cfgSet({ wa: on });
+    if (c === 'pago') { if (!on && Object.keys(PAGOS).filter(k => COBRO[k]).length < 2) { e.target.checked = true; return toast('Deja al menos una forma de pago'); } await cfgSet({ pagos: { [e.target.dataset.v]: on } }); }
     if (c === 'aviso' && on) pita(); toast('Guardado');
   } catch { e.target.checked = !on; toast('No se ha podido guardar'); }
 });
 box.addEventListener('submit', async e => {
-  e.preventDefault(); if (e.target.id !== 'pn-entra') return; const m = $('.pn-err', e.target);
+  e.preventDefault(); if (e.target.id === 'f-acceso') return $('[data-a=daacceso]').click(); if (e.target.id !== 'pn-entra') return; const m = $('.pn-err', e.target);
   if (fallos >= 5) { m.textContent = 'Demasiados intentos. Espera 30 segundos.'; return; }
   const h = await cifra($('#pw-in').value, clave.s);
-  if (h === clave.h) { fallos = 0; daPase(h.slice(0, 20)); box.innerHTML = ''; pinta(); avisaNuevos(); } else { m.textContent = 'Contraseña incorrecta.'; if (++fallos === 5) setTimeout(() => fallos = 0, 30000); }
+  if (h === clave.h) { fallos = 0; daPase(h.slice(0, 20)); box.innerHTML = ''; pinta(); } else { m.textContent = 'Contraseña incorrecta.'; if (++fallos === 5) setTimeout(() => fallos = 0, 30000); }
 });
 hoja.addEventListener('change', async e => {
   if (e.target.id !== 'pl-foto' || !e.target.files[0]) return;
@@ -372,12 +333,51 @@ hoja.addEventListener('submit', async e => {
   catch { err('No se ha podido guardar. Prueba otra vez.'); b.disabled = false; b.textContent = 'Guardar'; }
 });
 
+/* ---------- iniciar sesión (opcional) ---------- */
+const ct = Object.assign(document.createElement('dialog'), { className: 'cuenta' }); ct.setAttribute('aria-label', 'Tu cuenta'); document.body.append(ct);
+async function mirasesion() {
+  const s = sesion; permitido = !!s && (P.huellas || []).includes(await cifra(s, 'manhu')); if (s !== sesion) return mirasesion();
+  $('.panel-btn').hidden = !(dueno || permitido); ruta();
+}
+function pintaSesion() {
+  $$('[data-a-cuenta]').forEach(e => { const t = sesion ? 'Mi cuenta' : 'Iniciar sesión'; if (e.matches('a')) e.textContent = t; else { e.setAttribute('aria-label', t); e.title = t; e.classList.toggle('dentro', !!sesion); } });
+  if (sesion) for (const [id, k] of [['p-nombre', 'nombre'], ['p-tel', 'tel'], ['p-calle', 'calle'], ['p-piso', 'piso'], ['p-cp', 'cp'], ['p-ciudad', 'ciudad']]) { const e = $('#' + id); if (!e.value && cuentaD[k]) e.value = cuentaD[k]; }
+  mirasesion();
+}
+const ponSesion = m => { sesion = m; try { m ? localStorage.setItem('mh-sesion', m) : localStorage.removeItem('mh-sesion'); } catch {} pintaSesion(); };
+function verCuenta(modo) {
+  const top = '<div class="ct-top"><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><button data-ct="cierra" aria-label="Cerrar">×</button></div>';
+  if (sesion) {
+    const L = Object.entries(datos[yo]?.p || {}).filter(([, o]) => o?.t).map(([c, o]) => ({ ...o, c })).sort((a, b) => b.t - a.t).slice(0, 8);
+    ct.innerHTML = top + `<div class="ct-c"><h2>Hola, ${esc(cuentaD.nombre)}</h2><p>${esc(sesion)}</p><div><h3>Mis pedidos</h3>${L.map(o => `<div class="ct-p"><span>${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}<small>${esc(o.c)} · ${dia(o.t)} · ${eur(o.total)}</small></span><span>${est(o)}</span></div>`).join('') || '<p>Aquí verás tus pedidos y por dónde van.</p>'}</div>${dueno || permitido ? '<a class="btn yellow" href="#panel" data-ct="cierra">Ir al panel</a>' : ''}<button class="pg-link" data-ct="sal">Cerrar sesión</button></div>`;
+  } else {
+    const nueva = modo ? modo === 'nueva' : !cuentaD, c = (id, t, x) => `<label>${t}<input id="${id}" required ${x}></label>`;
+    ct.innerHTML = top + `<form class="ct-c" data-nueva="${nueva ? 1 : ''}"><h2>${nueva ? 'Crea tu cuenta' : 'Inicia sesión'}</h2><p>${nueva ? 'No hace falta para pedir. Sirve para guardar tus datos y ver tus pedidos.' : 'Entra para ver tus pedidos y no volver a escribir tus datos.'}</p>${nueva ? c('ct-nombre', 'Nombre', 'maxlength="60" autocomplete="name"') + c('ct-tel', 'Teléfono', 'type="tel" pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"') : ''}${c('ct-mail', 'Gmail o correo', 'type="email" maxlength="120" autocomplete="username"')}${c('ct-pw', 'Contraseña', `type="password" minlength="6" maxlength="80" autocomplete="${nueva ? 'new-password' : 'current-password'}"`)}<p class="err" role="alert"></p><button class="btn red">${nueva ? 'Crear cuenta' : 'Entrar'}</button>${cuentaD && nueva ? '<button type="button" class="pg-link" data-ct="entra">Ya tengo cuenta</button>' : !cuentaD && !nueva ? '' : !nueva ? '<button type="button" class="pg-link" data-ct="olvido">He olvidado la contraseña</button>' : ''}</form>`;
+  }
+  if (!ct.open) ct.showModal();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-a-cuenta]')) { e.preventDefault(); verCuenta(); } });
+ct.addEventListener('click', e => {
+  const a = e.target === ct ? 'cierra' : e.target.closest('[data-ct]')?.dataset.ct; if (!a) return;
+  if (a === 'cierra') ct.close(); if (a === 'sal') { ponSesion(''); ct.close(); toast('Sesión cerrada'); } if (a === 'entra') verCuenta('entra');
+  if (a === 'olvido') { verCuenta('nueva'); $('.err', ct).textContent = 'Escribe tus datos otra vez con una contraseña nueva. Tus pedidos se conservan.'; }
+});
+ct.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, b = $('.btn', f), m = $('.err', f), mail = $('#ct-mail').value.trim().toLowerCase(), pw = $('#ct-pw').value; if (b.disabled) return; b.disabled = true; m.textContent = '';
+  try {
+    if (f.dataset.nueva) {
+      const s = hex(crypto.getRandomValues(new Uint8Array(16))), x = { nombre: corta($('#ct-nombre').value, 60), tel: corta($('#ct-tel').value, 20), email: mail, s, h: await cifra(pw, s), t: Date.now() };
+      if (!x.nombre) throw 'Escribe tu nombre.'; await db.doc(`data/users/${yo}/cuenta`).set({ ...(cuentaD || {}), ...x }); cuentaD = x; ponSesion(mail); ct.close(); toast('Cuenta creada');
+    } else { if (!cuentaD || mail !== cuentaD.email || await cifra(pw, cuentaD.s) !== cuentaD.h) throw 'El correo o la contraseña no son correctos.'; ponSesion(mail); ct.close(); toast('Hola, ' + cuentaD.nombre); }
+  } catch (x) { m.textContent = typeof x === 'string' ? x : 'No se ha podido guardar. Prueba otra vez.'; b.disabled = false; }
+});
+
 /* ---------- arranque ---------- */
 /* si la página se actualiza sola, no se pierde lo escrito en los formularios de la web */
-const campos = () => $$('.pide input, [data-book] input, [data-book] select, [data-join] input');
+const campos = () => $$('#pago-f input:not([name=pago]), [data-book] input, [data-book] select, [data-join] input');
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ tab: P.tab, f: campos().map(e => e.type === 'radio' ? e.checked : e.value) }));
-const vuelve = d => { if (d?.tab && V[d.tab]) P.tab = d.tab; d?.f?.forEach((v, i) => { const e = campos()[i]; if (!e) return; if (typeof v === 'boolean') e.checked = v; else if (v) e.value = v; }); $('.pide').onchange(); if (!box.hidden) pinta(); };
+const vuelve = d => { if (d?.tab && V[d.tab]) P.tab = d.tab; d?.f?.forEach((v, i) => { const e = campos()[i]; if (!e) return; if (typeof v === 'boolean') e.checked = v; else if (v) e.value = v; }); $('#pago-f').onchange({ target: $('[name=modo]') }); if (!box.hidden) pinta(); };
 hot?.ready ? hot.ready(vuelve) : vuelve(hot?.data);
 ruta();
 (async () => {
@@ -390,12 +390,18 @@ ruta();
   db.collection('products').onSnapshot(s => { prods = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); aplica(); }, mal);
   db.collection('stock').onSnapshot(s => { for (const k in vendidas) delete vendidas[k]; s.docs.forEach(d => vendidas[d.id] = d.data().v || 0); aplica(); }, mal);
   if (yo && (await user.can?.('data.write').catch(() => null)) !== false) { enviaPedido = P.pide; enviaReserva = P.reserva; pintaPedido(); }
+  if (yo) {
+    db.doc(`data/users/${yo}/cuenta`).onSnapshot(s => { cuentaD = lee(s); let m = ''; try { m = localStorage.getItem('mh-sesion') || ''; } catch {} sesion = cuentaD && m === cuentaD.email ? m : ''; pintaSesion(); }, () => {});
+    db.doc('config/acceso').onSnapshot(s => { P.huellas = lee(s)?.h || []; mirasesion(); }, () => {});
+    if (!admin) db.doc('orders/' + yo).onSnapshot(s => { datos = { [yo]: lee(s) || {} }; if (ct.open) verCuenta(); }, () => {});
+    $$('[data-a-cuenta]').forEach(e => e.hidden = false);
+  }
+  mirasesion();
   if (!admin) { ruta(); return; }
-  $('.panel-btn').hidden = false;
-  claude.use('assets').then(x => assets = x, () => {}); claude.use('downloads').then(x => { bajar = x; refresca(); }, () => {}); claude.use('mcp').then(x => { mcp = x; avisaNuevos(); }, () => {});
+  claude.use('assets').then(x => assets = x, () => {}); claude.use('downloads').then(x => { bajar = x; refresca(); }, () => {});
   db.doc('private/clave').onSnapshot(s => { clave = lee(s); claveLista = true; $('#pn-main') && cerrado() && (box.innerHTML = ''); if (!box.hidden) refresca(); }, mal);
-  db.collection('correos').onSnapshot(s => { correos = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (!s.metadata?.fromCache) correosListos = true; avisaNuevos(); if (P.tab === 'ajustes') refresca(); }, mal);
-  db.collection('orders').onSnapshot(s => { datos = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); mira(); refresca(); marcas(); }, mal);
+  db.doc('private/acceso').onSnapshot(s => { acceso = lee(s)?.l || []; if (P.tab === 'ajustes') refresca(); }, mal);
+  db.collection('orders').onSnapshot(s => { datos = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); mira(); refresca(); marcas(); if (ct.open && sesion && !$('form', ct)) verCuenta(); }, mal);
   ruta();
 })();
 function marcas() { if (visible() && P.tab === 'pedidos' && $('#pn-main')) { const n = pedidos().filter(o => o.estado === 'nuevo').length, b = $('aside [data-id=pedidos]', box); b.toggleAttribute('data-n', !!n); if (n) b.dataset.n = n; } }
