@@ -70,10 +70,12 @@ function comoPagar(o) {
   return `Pagas <b>${eur(o.total)}</b> ${COMO[o.pago]} en persona, al recibir el pedido.`;
 }
 function listo(o, guardado) {
+  /* sin número todavía: el dueño puede probar el botón y elegir el contacto */
+  const sinNum = !NEGOCIO.whatsapp && COBRO.avisoWa && COBRO.esDueno();
   $('.pg-fin', pg).innerHTML = `<svg class="pg-ok" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28"/><path pathLength="1" d="M18 31l8 8 16-18"/></svg>
-    <h2 tabindex="-1">${guardado ? '¡Pedido recibido!' : 'Falta un paso'}</h2><p>${guardado ? `Gracias, ${esc(o.nombre)}. Te lo llevamos a casa.` : 'Confírmalo por WhatsApp para que nos llegue.'}<br>Tu código es <b class="sel">${o.c}</b>.</p>
+    <h2 tabindex="-1">${guardado ? '¡Pedido recibido!' : 'Falta un paso'}</h2><p>${guardado ? `Gracias, ${esc(o.nombre)}. Te lo llevamos a casa.` : 'Pídelo por WhatsApp para que nos llegue.'}<br>Tu código es <b class="sel">${o.c}</b>.</p>
     ${listaP(o)}<div class="pg-como">${logoPago(o.pago)}<p>${comoPagar(o)}</p></div>
-    ${porWa() ? `<a class="btn pg-wa" target="_blank" rel="noopener" href="${esc(enlaceWa(o))}">${WA}Confirmar por WhatsApp</a><p class="pg-nota">Se abre WhatsApp con tu pedido ya escrito. Solo tienes que darle a enviar.</p>` : COBRO.esDueno() && !NEGOCIO.whatsapp ? '<p class="pg-nota">Aquí sale el botón de WhatsApp cuando pongas tu número en Panel, Ajustes.</p>' : ''}<button type="button" class="pg-link" data-pg-cierra>Volver a la web</button>`;
+    ${porWa() || sinNum ? `<a class="btn pg-wa" target="_blank" rel="noopener" href="${esc(enlaceWa(o))}">${WA}Pedir por WhatsApp</a><p class="pg-nota">${sinNum ? 'Falta tu número en Panel, Ajustes. Hasta entonces, WhatsApp te deja elegir a quién enviarlo.' : 'Se abre WhatsApp con tu pedido ya escrito. Solo tienes que darle a enviar.'}</p>` : ''}<button type="button" class="pg-link" data-pg-cierra>Volver a la web</button>`;
   ve(3); $('.pg-fin h2', pg).focus({ preventScroll: true });
 }
 async function confirma() {
