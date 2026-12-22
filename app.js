@@ -2,7 +2,6 @@
 const NEGOCIO = {
   nombre: 'Man.hu',               // el logo es img/logo.png
   whatsapp: '',                // solo números, con prefijo de país. Ej: 34600000000
-  direccion: 'Dirección pendiente',
   horario: 'Horario pendiente',
 };
 // precio en euros, por ejemplo 8.5 (null = todavía sin precio)
@@ -42,7 +41,6 @@ const sePide = p => !p.off && quedan(p) > 0;
 document.title = NEGOCIO.nombre + ' | Hamburguesas y empanadas';
 $$('[data-logo]').forEach(e => { e.innerHTML = '<img src="img/logo.png" width="1000" height="373">'; e.firstChild.alt = NEGOCIO.nombre; });
 function pintaNegocio() {
-  $('[data-addr]').textContent = NEGOCIO.direccion;
   $('[data-hours]').textContent = NEGOCIO.horario;
   $$('[data-tel]').forEach(e => e.textContent = NEGOCIO.whatsapp ? '+' + NEGOCIO.whatsapp : 'Teléfono pendiente');
 }
