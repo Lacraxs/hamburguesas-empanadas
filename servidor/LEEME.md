@@ -39,13 +39,14 @@
 
 ## Plantilla `pedido_confirmado` (para el cliente)
 ```
-Hola {{1}}, tu pedido con el número {{2}} ha sido confirmado ✅
+Hola {{1}}, tu pedido en *Man.hu* ha sido confirmado ✅
+📋 Número de pedido: {{2}}
 
 🍔 {{3}}
 💰 Total: {{4}}
 💳 Pago: {{5}} al recibir
 
-Te lo llevamos a casa. Gracias por pedir en Man.hu.
+Te lo llevamos a casa. ¡Gracias por tu pedido!
 ```
 Los datos de una plantilla no pueden llevar saltos de línea, así que los platos salen seguidos, separados por "+".
 
