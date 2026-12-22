@@ -159,7 +159,7 @@ h3{font-size:25px}
 
 /* ofertas */
 .join{position:relative;text-align:center;padding:150px 20px 110px;overflow:hidden}
-.mq{position:absolute;top:26px;left:0;white-space:nowrap;font:800 clamp(64px,9vw,120px)/1 var(--h);text-transform:uppercase;color:transparent;-webkit-text-stroke:1px #d3cfc7;will-change:transform}
+.mq{position:absolute;top:26px;left:0;white-space:nowrap;font:800 clamp(64px,9vw,120px)/1 var(--h);text-transform:uppercase;color:transparent;-webkit-text-stroke:1px #d3cfc7;display:flex;width:max-content;will-change:transform;animation:mq 38s linear infinite}.mq span{flex:none}@keyframes mq{to{transform:translate3d(-50%,0,0)}}
 .join>div:not(.mq){position:relative;z-index:2}.join p{margin:10px 0 22px;color:var(--mut)}
 .join form{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.join input{width:min(330px,100%);height:48px;padding:0 16px;border:1px solid #cfcbc3;border-radius:5px;background:#fff}.join .msg{flex-basis:100%;margin:8px 0 0}
 .jl,.jr{position:absolute;bottom:46px;width:clamp(120px,15vw,220px);animation:bob 4s ease-in-out infinite alternate}.jl{left:5%}.jr{right:4%;animation-delay:-2s;width:clamp(140px,18vw,270px)}

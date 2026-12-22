@@ -160,16 +160,15 @@ if (!quieto) hero.addEventListener('mousemove', e => {
 /* aparición y movimiento con el scroll */
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
 $$('.rv').forEach(e => io.observe(e));
-const ride = $('.ride'), ship = $('.ship'), join = $('.join'), mq = $('.mq');
+const ride = $('.ride'), ship = $('.ship');
 const cab0 = $('.top'), sube = $('.up'); let toca = 0;
 function mueve() {
   toca = 0;
   /* primero se mide todo y después se escribe: así el navegador no recalcula dos veces */
-  const y = scrollY, H = innerHeight, a = ship.getBoundingClientRect(), b = join.getBoundingClientRect(), k = Math.min(Math.max((H - a.top) / (H * .75), 0), 1);
+  const y = scrollY, H = innerHeight, a = ship.getBoundingClientRect(), k = Math.min(Math.max((H - a.top) / (H * .75), 0), 1);
   cab0.classList.toggle('solid', y > 60); sube.classList.toggle('on', y > 700);
   if (quieto) return ride.style.transform = 'none';
   if (a.top < H * 1.3 && a.bottom > -H) ride.style.transform = `translate3d(${(1 - k) ** 2 * 60}vw,0,0)`;
-  if (b.top < H * 1.3 && b.bottom > -H) mq.style.transform = `translate3d(${-Math.max(0, H - b.top) * .5}px,0,0)`;
 }
 const alScroll = () => { toca ||= requestAnimationFrame(mueve); };
 /* lo que no se ve en pantalla no gasta batería: sus animaciones se paran */
