@@ -7,11 +7,10 @@ const NEGOCIO = {
 };
 // precio en euros, por ejemplo 8.5 (null = todavía sin precio)
 const PLATOS = [
-  { id: 'hamburguesa', tipo: 'hamburguesa', nombre: 'Hamburguesa completa', precio: null, img: 'hamburguesa.png', txt: 'Carne, pollo a la plancha, chuleta, huevo, chorizo, bacon, ensalada rayada, maíz y patatas pajitas.' },
-  { id: 'emp-pollo', tipo: 'empanada', nombre: 'Empanada de pollo', precio: null, img: 'emp-pollo.jpg', foto: true, txt: 'Rellena de pollo jugoso.' },
-  { id: 'emp-carne', tipo: 'empanada', nombre: 'Empanada de carne', precio: null, img: 'emp-carne.jpg', foto: true, txt: 'Rellena de carne bien sazonada.' },
-  { id: 'emp-jyq', tipo: 'empanada', nombre: 'Empanada de jamón y queso', precio: null, img: 'emp-jyq.jpg', foto: true, txt: 'Jamón y queso fundido.' },
-  { id: 'patatas', tipo: 'patatas', nombre: 'Patatas fritas', precio: null, img: 'patatas.png', txt: 'Doradas y crujientes.' },
+  { id: 'hamburguesa', tipo: 'hamburguesa', nombre: 'Menú hamburguesa y patatas', precio: 12, img: 'menu.png', txt: 'Hamburguesa completa con patatas fritas incluidas. Lleva carne, pollo a la plancha, chuleta, huevo, chorizo, bacon, ensalada rayada, maíz y patatas pajitas.' },
+  { id: 'emp-pollo', tipo: 'empanada', nombre: 'Empanada de pollo', precio: 4, img: 'emp-pollo.jpg', foto: true, txt: 'Rellena de pollo jugoso.' },
+  { id: 'emp-carne', tipo: 'empanada', nombre: 'Empanada de carne', precio: 4, img: 'emp-carne.jpg', foto: true, txt: 'Rellena de carne bien sazonada.' },
+  { id: 'emp-jyq', tipo: 'empanada', nombre: 'Empanada de jamón y queso', precio: 4, img: 'emp-jyq.jpg', foto: true, txt: 'Jamón y queso fundido.' },
 ];
 const INGREDIENTES = [
   ['Carne', 'i-carne.png', 'A la parrilla, en la base.', '#e9c7a5'],
@@ -147,7 +146,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-add]'), q = e.target.closest('[data-q]');
   if (a) {
     const ids = a.dataset.add.split(','); ids.forEach(i => pedido[i] = (pedido[i] || 0) + 1); pintaPedido();
-    toast(ids.length > 1 ? 'Combo añadido al pedido' : PLATOS.find(p => p.id === ids[0]).nombre + ' añadida al pedido');
+    toast(ids.length > 1 ? 'Combo añadido al pedido' : 'Añadido: ' + PLATOS.find(p => p.id === ids[0]).nombre);
     const c = $('.cart-btn'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
   }
   if (q) { const { q: id, n } = q.dataset; pedido[id] += +n; pintaPedido(); ($(`[data-q="${id}"][data-n="${n}"]`) || $('[data-close-cart]')).focus(); }
