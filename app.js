@@ -27,36 +27,52 @@ const INGREDIENTES = [
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+const eurc = n => Number.isInteger(n) ? n + ' €' : eur(n);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const precio = p => p.precio == null ? 'Precio pendiente' : eur(p.precio);
+
+/* lo que se puede cambiar desde el panel (panel.js): platos, unidades vendidas y pedidos abiertos */
+const BASE = PLATOS.map(p => ({ ...p })), vendidas = {};
+let abierto = true, enviaPedido = null, enviaReserva = null;
+const foto = p => p.asset ? '/_blob/' + encodeURIComponent(p.asset) : 'img/' + esc(p.img || 'logo.png');
+const quedan = p => p.limite == null ? 99 : Math.max(0, p.limite - (vendidas[p.id] || 0));
+const sePide = p => !p.off && quedan(p) > 0;
 
 /* datos en la página */
 document.title = NEGOCIO.nombre + ' | Hamburguesas y empanadas';
 $$('[data-logo]').forEach(e => { e.innerHTML = '<img src="img/logo.png" width="1000" height="373">'; e.firstChild.alt = NEGOCIO.nombre; });
-$('[data-addr]').textContent = NEGOCIO.direccion;
-$('[data-hours]').textContent = NEGOCIO.horario;
-$$('[data-tel]').forEach(e => e.textContent = NEGOCIO.whatsapp ? '+' + NEGOCIO.whatsapp : 'Teléfono pendiente');
+function pintaNegocio() {
+  $('[data-addr]').textContent = NEGOCIO.direccion;
+  $('[data-hours]').textContent = NEGOCIO.horario;
+  $$('[data-tel]').forEach(e => e.textContent = NEGOCIO.whatsapp ? '+' + NEGOCIO.whatsapp : 'Teléfono pendiente');
+}
+pintaNegocio();
 
 /* carta */
-function carta(f = 'todo') {
-  $('[data-cards]').innerHTML = PLATOS.filter(p => f === 'todo' || p.tipo === f).map((p, i) => `
-    <article class="card" style="animation-delay:${i * .07}s"><img class="${p.foto ? 'ph' : ''}" src="img/${p.img}" alt="">
-    <h3>${p.nombre}</h3><p>${p.txt}</p><footer><span class="price">${precio(p)}</span>
-    <button class="add" data-add="${p.id}" aria-label="Añadir ${p.nombre}">+</button></footer></article>`).join('');
+let filtro = 'todo';
+const boton = (p, cls, t) => sePide(p) ? `<button class="${cls}" data-add="${esc(p.id)}" aria-label="Añadir ${esc(p.nombre)}">${t}</button>` : `<b class="agotado">${p.off ? 'No disponible' : 'Agotado'}</b>`;
+function carta() {
+  $('[data-cards]').innerHTML = PLATOS.filter(p => filtro === 'todo' || p.tipo === filtro).map((p, i) => `
+    <article class="card" style="animation-delay:${i * .07}s"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt="">
+    <h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', '+')}</footer></article>`).join('');
 }
-carta();
 $$('.tabs button').forEach(b => b.onclick = () => {
-  $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); carta(b.dataset.f);
+  $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); filtro = b.dataset.f; carta();
 });
-$('[data-emps]').innerHTML = PLATOS.filter(p => p.tipo === 'empanada').map((p, i) => `
-  <article class="rv" style="--dl:${i * .15}s"><figure><img src="img/${p.img}" alt="${p.nombre}, abierta para ver el relleno"></figure>
-  <h3>${p.nombre.replace('Empanada de ', '')}</h3><p>${p.txt}</p><button class="btn green sm" data-add="${p.id}" aria-label="Añadir ${p.nombre}">Añadir</button></article>`).join('');
+const empanadas = () => { $('[data-emps]').innerHTML = PLATOS.filter(p => p.tipo === 'empanada').map((p, i) => `
+  <article class="rv" style="--dl:${i % 3 * .15}s"><figure><img src="${foto(p)}" alt="${esc(p.nombre)}"></figure>
+  <h3>${esc(p.nombre.replace(/^Empanada de /, ''))}</h3><p>${esc(p.txt)}</p>${boton(p, 'btn green sm', 'Añadir')}</article>`).join(''); };
 
 /* carruseles infinitos con arrastre */
-function carrusel(el, html, n, alCambiar) {
-  const track = $('.track', el); track.innerHTML = html + html + html;
-  $$('.it', track).slice(n).forEach(x => x.setAttribute('aria-hidden', 'true'));
-  let pos = 0, idx = 0, raf = 0, x0 = null, libre = true;
-  const ancho = () => track.firstElementChild.offsetWidth;
+function carrusel(el, items, alCambiar) {
+  const track = $('.track', el); let n = 1, pos = 0, idx = 0, raf = 0, x0 = null, libre = true;
+  const llena = l => {
+    cancelAnimationFrame(raf); n = l.length || 1; pos = idx = 0;
+    track.innerHTML = l.join('').repeat(Math.max(3, Math.ceil(12 / n)));
+    $$('.it', track).slice(n).forEach(x => x.setAttribute('aria-hidden', 'true'));
+  };
+  llena(items);
+  const ancho = () => track.firstElementChild?.offsetWidth || 0;
   const pinta = () => {
     const w = ancho(); if (!w) return;
     while (pos >= w) { track.append(track.firstElementChild); pos -= w; idx++; }
@@ -80,10 +96,21 @@ function carrusel(el, html, n, alCambiar) {
   addEventListener('resize', () => { cancelAnimationFrame(raf); pos = 0; pinta(); });
   if (!quieto) setInterval(() => { if (libre && x0 == null && !document.hidden) ajusta(1); }, 2800);
   pinta();
+  return l => { llena(l); pinta(); };
 }
-carrusel($('[data-car=platos]'), PLATOS.map(p => `<div class="it"><img class="${p.foto ? 'round' : ''}" src="img/${p.img}" alt="" draggable="false"><h3>${p.nombre}</h3><p>${p.txt}</p></div>`).join(''), PLATOS.length);
+const fichas = () => PLATOS.map(p => `<div class="it"><img class="${p.foto ? 'round' : ''}" src="${foto(p)}" alt="" draggable="false"><h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p></div>`);
+const llenaPlatos = carrusel($('[data-car=platos]'), fichas());
+/* todo lo que depende de la carta: se repite cuando se cambia algo en el panel */
+function pintaCarta() {
+  $('.tabs [data-f=otro]').hidden = !PLATOS.some(p => p.tipo === 'otro');
+  carta(); empanadas();
+  const m = PLATOS.find(p => p.id === 'hamburguesa'), e = PLATOS.filter(p => p.tipo === 'empanada' && p.precio != null).map(p => p.precio);
+  $$('[data-precio=menu]').forEach(x => x.textContent = m?.precio != null ? eurc(m.precio) : 'precio pendiente');
+  $$('[data-precio=empanada]').forEach(x => x.textContent = !e.length ? '' : (Math.min(...e) < Math.max(...e) ? 'Desde ' : '') + eurc(Math.min(...e)) + ' cada una');
+}
+pintaCarta();
 $('.cdots').innerHTML = INGREDIENTES.map(() => '<i></i>').join('');
-carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div class="it"><figure style="--c:${c}"><img src="img/${i}" alt="" draggable="false"></figure><h3>${n}</h3><p>${t}</p></div>`).join(''), INGREDIENTES.length,
+carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div class="it"><figure style="--c:${c}"><img src="img/${i}" alt="" draggable="false"></figure><h3>${n}</h3><p>${t}</p></div>`),
   k => $$('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)));
 
 /* portada */
@@ -129,32 +156,41 @@ let pedido = {}; try { pedido = JSON.parse(localStorage.getItem('pedido')) || {}
 const dlg = $('.cart'); let tt;
 const toast = t => { const e = $('.toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); };
 function pintaPedido() {
+  PLATOS.forEach(p => { if (pedido[p.id] > 0) pedido[p.id] = sePide(p) ? Math.min(pedido[p.id], quedan(p), 50) : 0; });
   const l = PLATOS.filter(p => pedido[p.id] > 0);
   $('[data-count]').textContent = l.reduce((s, p) => s + pedido[p.id], 0);
-  $('.cart-l').innerHTML = l.length ? l.map(p => `<div class="row"><img src="img/${p.img}" alt=""><div><h3>${p.nombre}</h3><small>${precio(p)}</small></div>
-    <div class="qty"><button data-q="${p.id}" data-n="-1" aria-label="Quitar ${p.nombre}">−</button><b>${pedido[p.id]}</b><button data-q="${p.id}" data-n="1" aria-label="Sumar ${p.nombre}">+</button></div></div>`).join('') : '<p>Todavía no has añadido nada. Elige algo de la carta.</p>';
+  $('.cart-l').innerHTML = l.length ? l.map(p => `<div class="row"><img src="${foto(p)}" alt=""><div><h3>${esc(p.nombre)}</h3><small>${precio(p)}</small></div>
+    <div class="qty"><button data-q="${esc(p.id)}" data-n="-1" aria-label="Quitar ${esc(p.nombre)}">−</button><b>${pedido[p.id]}</b><button data-q="${esc(p.id)}" data-n="1" aria-label="Sumar ${esc(p.nombre)}">+</button></div></div>`).join('') : '<p>Todavía no has añadido nada. Elige algo de la carta.</p>';
+  $('.pide').hidden = !enviaPedido || !l.length;
+  $('[data-send]').textContent = !abierto ? 'Pedidos cerrados ahora' : enviaPedido ? 'Hacer pedido' : 'Enviar por WhatsApp';
   $('.total').textContent = !l.length ? '' : l.some(p => p.precio == null) ? 'Total: pendiente de precios' : 'Total: ' + eur(l.reduce((s, p) => s + p.precio * pedido[p.id], 0));
-  $('[data-send]').disabled = !l.length; $('.cart-f .msg').textContent = '';
+  $('[data-send]').disabled = !l.length || !abierto; if (!$('.cart-f .msg.ok')) $('.cart-f .msg').textContent = '';
   try { localStorage.setItem('pedido', JSON.stringify(pedido)); } catch {}
 }
 function whatsapp(texto, msg) {
   if (!NEGOCIO.whatsapp) { msg.textContent = 'Aún no se puede enviar: falta poner el número de WhatsApp del local.'; return; }
-  msg.textContent = 'Se abre WhatsApp con el mensaje listo para enviar.';
-  open(`https://wa.me/${NEGOCIO.whatsapp}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+  const a = Object.assign(document.createElement('a'), { href: `https://wa.me/${NEGOCIO.whatsapp}?text=${encodeURIComponent(texto)}`, target: '_blank', rel: 'noopener', textContent: 'Abrir WhatsApp' });
+  msg.replaceChildren('El mensaje está listo para enviar. ', a);
+  if (!window.claude) open(a.href, '_blank', 'noopener');
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-add]'), q = e.target.closest('[data-q]');
   if (a) {
-    const ids = a.dataset.add.split(','); ids.forEach(i => pedido[i] = (pedido[i] || 0) + 1); pintaPedido();
-    toast(ids.length > 1 ? 'Combo añadido al pedido' : 'Añadido: ' + PLATOS.find(p => p.id === ids[0]).nombre);
+    const p = PLATOS.find(p => p.id === a.dataset.add);
+    if (!p || !sePide(p)) return toast((p ? p.nombre : 'Este plato') + ': ahora no está disponible');
+    if ((pedido[p.id] || 0) >= quedan(p)) return toast('No quedan más unidades de ' + p.nombre);
+    pedido[p.id] = (pedido[p.id] || 0) + 1; pintaPedido(); toast('Añadido: ' + p.nombre);
     const c = $('.cart-btn'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
   }
-  if (q) { const { q: id, n } = q.dataset; pedido[id] += +n; pintaPedido(); ($(`[data-q="${id}"][data-n="${n}"]`) || $('[data-close-cart]')).focus(); }
+  if (q) { const { q: id, n } = q.dataset; pedido[id] += +n; pintaPedido(); ($(`[data-q="${CSS.escape(id)}"][data-n="${n}"]`) || $('[data-close-cart]')).focus(); }
   if (e.target.closest('[data-open-cart]')) dlg.showModal();
   if (e.target.closest('[data-close-cart]') || e.target === dlg) dlg.close();
 });
-$('[data-send]').onclick = () => whatsapp('Hola, quiero pedir:\n' + PLATOS.filter(p => pedido[p.id] > 0).map(p => `${pedido[p.id]} x ${p.nombre}`).join('\n'), $('.cart-f .msg'));
+const enPedido = () => PLATOS.filter(p => pedido[p.id] > 0);
+$('[data-send]').onclick = () => enviaPedido ? $('.pide').requestSubmit() : whatsapp('Hola, quiero pedir:\n' + enPedido().map(p => `${pedido[p.id]} x ${p.nombre}`).join('\n'), $('.cart-f .msg'));
+$('.pide').onsubmit = e => { e.preventDefault(); enviaPedido?.(Object.fromEntries(new FormData(e.target))); };
+$('.pide').onchange = () => { const d = $('[name=modo]:checked').value === 'domicilio'; $('.pide .dir').hidden = !d; $('[name=dir]').required = d; };
 const hoy = new Date(); $('[name=dia]').min = new Date(hoy - hoy.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-$('[data-book]').onsubmit = e => { e.preventDefault(); const d = new FormData(e.target); whatsapp(`Hola, quiero reservar mesa.\nNombre: ${d.get('nombre')}\nPersonas: ${d.get('personas')}\nDía: ${d.get('dia')}\nHora: ${d.get('hora')}`, $('.msg', e.target)); };
+$('[data-book]').onsubmit = e => { e.preventDefault(); const d = new FormData(e.target); if (enviaReserva) return enviaReserva(Object.fromEntries(d), e.target); whatsapp(`Hola, quiero reservar mesa.\nNombre: ${d.get('nombre')}\nTeléfono: ${d.get('tel')}\nPersonas: ${d.get('personas')}\nDía: ${d.get('dia')}\nHora: ${d.get('hora')}`, $('.msg', e.target)); };
 $('[data-join]').onsubmit = e => { e.preventDefault(); whatsapp(`Hola, soy ${new FormData(e.target).get('nombre')} y quiero recibir las ofertas.`, $('.msg', e.target)); };
 pintaPedido();

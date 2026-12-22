@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Man.hu | Hamburguesas y empanadas</title>
-<meta name="claude:search" content="Web de un restaurante de hamburguesas y empanadas: portada con fotos, carta con pedido y reservas de mesa. Diseño oscuro con acentos rojos.">
+<meta name="claude:search" content="Web de un restaurante de hamburguesas y empanadas: portada con fotos, carta con pedido y reservas de mesa. Incluye un panel para el dueño con pedidos, reservas, carta, clientes y ajustes. Diseño oscuro con acentos rojos y amarillos.">
 <meta name="description" content="Hamburguesa con nueve ingredientes y patatas fritas incluidas, y empanadas de pollo, carne, y jamón y queso.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&family=Yellowtail&display=swap">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="panel.css">
 </head>
 <body>
 <a class="skip" href="#carta">Saltar a la carta</a>
@@ -21,6 +22,7 @@
   </nav>
   <a class="logo" href="#inicio" data-logo></a>
   <div class="top-r">
+    <a class="btn yellow sm panel-btn" href="#panel" hidden>Panel</a>
     <a class="btn red sm" href="#carta">Pedir ahora</a>
     <button class="cart-btn" data-open-cart aria-label="Ver pedido">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/></svg><b data-count>0</b>
@@ -34,7 +36,7 @@
   <article class="slide s1 active">
     <div class="bg slate"></div>
     <div class="copy">
-      <p class="kick a1">Con patatas fritas · 12 €</p>
+      <p class="kick a1">Con patatas fritas · <span data-precio="menu">12 €</span></p>
       <h1 class="a2">La hamburguesa<br>completa</h1>
       <p class="txt a3">Carne, pollo a la plancha, chuleta, huevo, chorizo, bacon, ensalada rayada, maíz y patatas pajitas. Todo en una.</p>
       <button class="btn red a4" data-add="hamburguesa">Pedir ahora</button>
@@ -85,7 +87,7 @@
   <div class="month-c rv">
     <div class="month-t">
       <h2>La hamburguesa<br>de la casa</h2>
-      <p>Tres carnes, huevo, chorizo y bacon. Encima, repollo y zanahoria rayados, maíz y un buen puñado de patatas pajitas. Con patatas fritas incluidas, por 12 €.</p>
+      <p>Tres carnes, huevo, chorizo y bacon. Encima, repollo y zanahoria rayados, maíz y un buen puñado de patatas pajitas. Con patatas fritas incluidas, por <span data-precio="menu">12 €</span>.</p>
       <button class="btn green" data-add="hamburguesa">Añadir al pedido</button>
     </div>
     <div class="month-i"><span>Burger</span><img src="img/mascota.jpg" alt="Dibujo de una hamburguesa que camina con una empanada en la mano"></div>
@@ -102,22 +104,22 @@
 
 <!-- 5. PROMOS -->
 <section class="promos wrap">
-  <a class="promo p1 rv" href="#empanadas"><div><h3>Empanadas<br>doradas</h3><p>Pollo, carne, jamón y queso. 4 € cada una</p><span class="btn white">Elegir sabor</span></div><img src="img/empanadas.png" alt=""></a>
-  <a class="promo p2 rv" href="#hamburguesa" style="--dl:.15s"><div><h3>Hamburguesa<br>completa</h3><p>Con patatas, 12 €</p><span class="btn white">Verla</span></div><img src="img/hamburguesa.png" alt=""></a>
+  <a class="promo p1 rv" href="#empanadas"><div><h3>Empanadas<br>doradas</h3><p>Pollo, carne, jamón y queso. <span data-precio="empanada">4 € cada una</span></p><span class="btn white">Elegir sabor</span></div><img src="img/empanadas.png" alt=""></a>
+  <a class="promo p2 rv" href="#hamburguesa" style="--dl:.15s"><div><h3>Hamburguesa<br>completa</h3><p>Con patatas, <span data-precio="menu">12 €</span></p><span class="btn white">Verla</span></div><img src="img/hamburguesa.png" alt=""></a>
 </section>
 
 <!-- 6. CARTA -->
 <section class="menu wrap" id="carta">
   <h2 class="rv">Nuestra carta</h2>
   <div class="tabs rv" role="group" aria-label="Filtrar la carta">
-    <button aria-pressed="true" data-f="todo">Todo</button><button aria-pressed="false" data-f="hamburguesa">Menú</button><button aria-pressed="false" data-f="empanada">Empanadas</button>
+    <button aria-pressed="true" data-f="todo">Todo</button><button aria-pressed="false" data-f="hamburguesa">Menú</button><button aria-pressed="false" data-f="empanada">Empanadas</button><button aria-pressed="false" data-f="otro" hidden>Otros</button>
   </div>
   <div class="cards" data-cards></div>
 </section>
 
 <!-- 7. BANNERS -->
 <section class="banners">
-  <div class="ban b1"><div class="rv"><h2>Hamburguesa<br>y patatas</h2><p>El menú completo, 12 €</p><button class="btn white" data-add="hamburguesa">Añadir menú</button></div>
+  <div class="ban b1"><div class="rv"><h2>Hamburguesa<br>y patatas</h2><p>El menú completo, <span data-precio="menu">12 €</span></p><button class="btn white" data-add="hamburguesa">Añadir menú</button></div>
     <div class="combo rv" style="--dl:.2s"><img src="img/patatas.png" alt=""><img src="img/hamburguesa.png" alt=""></div></div>
   <div class="ban b2"><div class="rv"><h2>Jamón<br>y queso</h2><p>La que se estira al abrirla</p><button class="btn white" data-add="emp-jyq">Añadir</button></div></div>
 </section>
@@ -128,7 +130,7 @@
     <div class="ride"><span class="bub">¡Ya voy!</span><img src="img/moto.png" alt="Repartidor en una moto roja con una caja"><div class="road"></div></div>
     <div class="rv">
       <h2>¡Tu <em>hamburguesa</em><br>va de camino!</h2>
-      <p>Haz tu pedido desde la carta, envíalo por WhatsApp y nosotros nos ponemos con ello.</p>
+      <p>Haz tu pedido desde la carta, envíanoslo y nosotros nos ponemos con ello.</p>
       <ul>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Elige en la carta</li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.5-4.5A8 8 0 1 1 9 18.6L4 20Z"/></svg>Envía el pedido</li>
@@ -152,6 +154,7 @@
     <form class="rv" data-book style="--dl:.15s">
       <h3>Reserva</h3>
       <label>Nombre<input name="nombre" required autocomplete="name"></label>
+      <label>Teléfono<input type="tel" name="tel" required autocomplete="tel" pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras"></label>
       <label>Personas<select name="personas"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7 o más</option></select></label>
       <label>Día<input type="date" name="dia" required></label>
       <label>Hora<input type="time" name="hora" required></label>
@@ -194,9 +197,20 @@
 
 <dialog class="cart" aria-label="Tu pedido">
   <div class="cart-h"><h2>Tu pedido</h2><button data-close-cart aria-label="Cerrar">×</button></div>
-  <div class="cart-l"></div>
+  <div class="cart-b"><div class="cart-l"></div>
+  <form class="pide" hidden>
+    <h3>Tus datos</h3>
+    <label>Nombre<input id="p-nombre" name="nombre" required maxlength="60" autocomplete="name"></label>
+    <label>Teléfono<input id="p-tel" name="tel" type="tel" required pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"></label>
+    <label>Email (si quieres avisos)<input id="p-email" name="email" type="email" maxlength="120" autocomplete="email"></label>
+    <div class="modo" role="group" aria-label="Entrega"><label><input type="radio" name="modo" value="recoger" checked>Lo recojo</label><label><input type="radio" name="modo" value="domicilio">A domicilio</label></div>
+    <label class="dir" hidden>Dirección<input id="p-dir" name="dir" maxlength="160" autocomplete="street-address"></label>
+    <label>Nota<input id="p-nota" name="nota" maxlength="200" placeholder="Sin huevo, llamar al llegar..."></label>
+  </form></div>
   <div class="cart-f"><p class="total"></p><button class="btn green" data-send>Enviar por WhatsApp</button><p class="msg" role="status"></p></div>
 </dialog>
+<div id="panel" hidden></div>
 <script src="app.js"></script>
+<script src="panel.js"></script>
 </body>
 </html>

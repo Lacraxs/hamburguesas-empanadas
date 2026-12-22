@@ -1,0 +1,402 @@
+/* ===== PANEL DE MAN.HU =====
+   Solo funciona donde hay base de datos (la copia privada de Claude). En una web normal
+   `claude` no existe: el botón Panel no sale y los pedidos van por WhatsApp. */
+{
+const P = { tab: 'inicio', est: 'todos', q: '', gmail: '', viejo: false };
+let db, user, yo, dueno = false, admin = false, assets, bajar, mcp;
+let cfg = {}, prods = {}, datos = {}, correos = {}, clave = null, claveLista = false, correosListos = false, vistos = null, fallos = 0;
+const box = $('#panel'), hoja = Object.assign(document.createElement('dialog'), { className: 'pn-hoja' }); document.body.append(hoja);
+
+/* ---------- utilidades ---------- */
+const I = {
+  inicio: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', pedidos: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2', reservas: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',
+  carta: 'M4 4h8l8 8-8 8-8-8zM8 8h.01', clientes: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5a6 6 0 0 1 3 5.5',
+  ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', salir: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9', mas: 'M12 5v14M5 12h14', correo: 'M4 6h16v12H4zM4 7l8 6 8-6',
+  escudo: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z', tarjeta: 'M3 6h18v12H3zM3 10h18', ok: 'M5 12l5 5 9-10', tienda: 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6', prueba: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8',
+};
+const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const pill = (t, c = '') => `<span class="pn-pill ${c}">${esc(t)}</span>`;
+const dia = t => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+const hora = t => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const deHoy = t => new Date(t).toDateString() === new Date().toDateString();
+const delMes = t => { const a = new Date(t), b = new Date(); return a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear(); };
+const fechaTxt = f => { const [y, m, d] = String(f).split('-').map(Number); return y ? new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : esc(f); };
+const codigo = () => 'MH-' + [...crypto.getRandomValues(new Uint8Array(5))].map(b => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join('');
+const guarda = async (ruta, x) => { const r = db.doc(ruta); return (await r.get()).exists ? r.update(x) : r.set(x); };
+const lee = s => s.exists ? s.data() : null;
+const corta = (t, n) => String(t ?? '').trim().slice(0, n);
+const esCorreo = t => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t || '');
+const waCliente = tel => { let n = String(tel || '').replace(/\D/g, ''); if (n.length === 9) n = '34' + n; return n.length > 9 ? n : ''; };
+
+/* ---------- pedidos y reservas ----------
+   orders/<cliente> guarda { p: {codigo: pedido}, r: {codigo: reserva} }. null = borrado. */
+const junta = k => Object.entries(datos).flatMap(([doc, d]) => Object.entries(d[k] || {}).filter(([, v]) => v && v.t).map(([c, v]) => ({ ...v, c, doc }))).sort((a, b) => b.t - a.t);
+const pedidos = () => junta('p'), reservas = () => junta('r');
+const buscaP = c => pedidos().find(o => o.c === c);
+const EST = { nuevo: 'Nuevo', cocina: 'En cocina', reparto: 'Repartiendo', entregado: 'Entregado', cancelado: 'Cancelado' };
+const est = o => o.estado === 'reparto' && o.modo !== 'domicilio' ? 'Listo para recoger' : EST[o.estado] || 'Nuevo';
+const COL = { nuevo: 'rojo', cocina: 'ama', reparto: 'azul', entregado: 'ver', cancelado: 'gris', nueva: 'rojo', confirmada: 'ver', rechazada: 'gris' };
+const SIG = { nuevo: ['cocina', 'Pasar a cocina'], cocina: ['reparto', ''], reparto: ['entregado', 'Marcar entregado'] };
+const sigTxt = o => o.estado === 'cocina' ? (o.modo === 'domicilio' ? 'Sale a repartir' : 'Listo para recoger') : SIG[o.estado]?.[1];
+const enPruebas = () => admin && cfg.pruebas !== false;
+const vende = o => !o.prueba && o.estado !== 'cancelado';
+const cambia = (o, k, x) => db.doc('orders/' + o.doc).update({ [k]: { [o.c]: x } });
+async function cuenta(o, signo) {
+  for (const i of o.items) {
+    const p = PLATOS.find(p => p.id === i.id); if (!p || (signo > 0 && p.limite == null)) continue;
+    const s = lee(await db.doc('stock/' + i.id).get()); await guarda('stock/' + i.id, { v: Math.max(0, (s?.v || 0) + signo * i.q) });
+  }
+}
+async function estado(o, e) {
+  if (e === 'cancelado' && o.cuenta) await cuenta(o, -1);
+  await cambia(o, 'p', { estado: e, ...(e === 'cancelado' ? { cuenta: false } : {}), h: { [e]: Date.now() } });
+  if (e === 'reparto' || e === 'entregado') avisa({ ...o, estado: e }, e);
+}
+
+enviarDesdeLaWeb();
+function enviarDesdeLaWeb() {
+  // se activan cuando la base de datos está lista
+  P.pide = async f => {
+    const msg = $('.cart-f .msg'), b = $('[data-send]'), l = enPedido(); if (!l.length || !abierto || P.enviando) return;
+    if (l.some(p => p.precio == null)) return msg.textContent = 'Hay platos sin precio. Quítalos para poder pedir.';
+    P.enviando = b.disabled = true; b.textContent = 'Enviando...';
+    const prueba = enPruebas(), items = l.map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio })), c = codigo();
+    const o = { t: Date.now(), estado: 'nuevo', items, total: items.reduce((s, i) => s + i.q * i.e, 0), nombre: corta(f.nombre, 60), tel: corta(f.tel, 20), email: corta(f.email, 120).toLowerCase(), modo: f.modo === 'domicilio' ? 'domicilio' : 'recoger', dir: f.modo === 'domicilio' ? corta(f.dir, 160) : '', nota: corta(f.nota, 200), prueba, cuenta: false };
+    try {
+      await guarda('orders/' + yo, { p: { [c]: o } });
+      if (!prueba && l.some(p => p.limite != null)) try { await cuenta(o, 1); await cambia({ c, doc: yo }, 'p', { cuenta: true }); } catch {}
+      P.enviando = false; pedido = {}; $('.pide').reset(); $('.pide').onchange(); pintaPedido();
+      msg.className = 'msg ok'; msg.textContent = `Pedido ${c} recibido. ¡Gracias!`;
+      setTimeout(() => { msg.className = 'msg'; msg.textContent = ''; }, 9000);
+    } catch { pintaPedido(); msg.textContent = 'No se ha podido enviar el pedido. Prueba otra vez.'; }
+    P.enviando = false;
+  };
+  P.reserva = async (f, form) => {
+    const msg = $('.msg', form), b = $('.btn', form); b.disabled = true;
+    try {
+      await guarda('orders/' + yo, { r: { [codigo()]: { t: Date.now(), estado: 'nueva', nombre: corta(f.nombre, 60), tel: corta(f.tel, 20), personas: corta(f.personas, 10), dia: corta(f.dia, 10), hora: corta(f.hora, 5), prueba: enPruebas() } } });
+      form.reset(); msg.textContent = 'Reserva enviada. Te la confirmamos por teléfono o WhatsApp.';
+    } catch { msg.textContent = 'No se ha podido enviar la reserva. Prueba otra vez.'; }
+    b.disabled = false;
+  };
+}
+
+/* ---------- la web toma los datos del panel ---------- */
+let huella = '';
+function aplica() {
+  const l = BASE.map((p, i) => ({ orden: i, ...p, ...(prods[p.id] || {}) }));
+  for (const [id, p] of Object.entries(prods)) if (!BASE.some(b => b.id === id)) l.push({ orden: 50, tipo: 'otro', nombre: 'Plato', precio: null, txt: '', ...p, id });
+  PLATOS.splice(0, PLATOS.length, ...l.filter(p => !p.borrado).sort((a, b) => a.orden - b.orden));
+  for (const k of ['whatsapp', 'direccion', 'horario']) if (cfg[k]) NEGOCIO[k] = cfg[k]; else NEGOCIO[k] = P.base[k];
+  abierto = cfg.abierto !== false;
+  const h = JSON.stringify([PLATOS, vendidas]);
+  if (h !== huella) { huella = h; pintaCarta(); $$('[data-emps] .rv').forEach(e => e.classList.add('in')); llenaPlatos(fichas()); }
+  pintaNegocio(); if (!P.enviando) pintaPedido();
+  refresca();
+}
+P.base = { ...NEGOCIO };
+
+/* ---------- emails con el Gmail conectado ---------- */
+const TXT = {
+  recibido: ['Hemos recibido tu pedido {codigo}', 'Hola {nombre}:\n\nYa tenemos tu pedido {codigo}.\n\n{platos}\n\nTotal: {total}\n\nTe avisamos cuando esté en marcha.\nMan.hu'],
+  reparto: ['Tu pedido {codigo}: {estado}', 'Hola {nombre}:\n\nTu pedido {codigo} ya está: {estado}.\n\nTotal: {total}\n\nMan.hu'],
+  entregado: ['Pedido {codigo} entregado', 'Hola {nombre}:\n\nTu pedido {codigo} está entregado. ¡Gracias por pedir en Man.hu!'],
+};
+const TXTN = { recibido: 'Pedido recibido', reparto: 'Repartiendo o listo', entregado: 'Entregado' };
+const texto = ev => cfg.textos?.[ev] ? [cfg.textos[ev].a, cfg.textos[ev].t] : TXT[ev];
+const rellena = (t, o) => t.replace(/\{(\w+)\}/g, (m, k) => ({ nombre: o.nombre, codigo: o.c, total: eur(o.total), estado: est(o).toLowerCase(), platos: o.items.map(i => `${i.q} x ${i.n}`).join('\n') })[k] ?? m);
+const errorCorreo = c => c === 'server_not_connected' || c === 'nomcp' ? 'Gmail no está conectado a tu cuenta de Claude.' : c === 'needs_reauth' ? 'Hay que volver a conectar Gmail en Claude.' : c === 'approval_required' || c === 'blocked_by_policy' ? 'Falta tu permiso para enviar con Gmail.' : 'Gmail no ha podido enviar el email.';
+async function envia(para, ev, o, pre = '') {
+  if (!mcp) throw { code: 'nomcp' };
+  const [a, t] = texto(ev);
+  try { await mcp.callTool('Gmail', 'send_message', { to: [para], subject: pre + rellena(a, o), body: rellena(t, o) }); P.gmail = 'ok'; }
+  catch (e) { P.gmail = e?.code || 'error'; throw e; }
+}
+/* cada aviso se envía una sola vez, aunque el panel esté abierto en dos sitios */
+async function avisa(o, ev, otra) {
+  if (!cfg.emails || o.prueba || !esCorreo(o.email) || !mcp) return;
+  const r = db.doc(`correos/${o.c}-${ev}`);
+  try {
+    if (!(await r.acquire({ holder: P.id, ttlMs: 60000 })).acquired) return;
+    const d = lee(await r.get()); if (d?.fin && !(otra && d.fin === 'error')) return;
+    await r.set({ fin: 'enviando', c: o.c, ev, para: o.email, t: Date.now() });
+    try { await envia(o.email, ev, o); await r.update({ fin: 'enviado' }); } catch (e) { await r.update({ fin: 'error', err: e?.code || 'error' }); }
+  } catch {}
+}
+P.id = 't' + Math.random().toString(36).slice(2);
+function avisaNuevos() {
+  if (!cfg.emails || !correosListos || !visible()) return;
+  pedidos().filter(o => o.t > cfg.emails && o.estado !== 'cancelado' && !correos[o.c + '-recibido']).forEach(o => avisa(o, 'recibido'));
+}
+
+/* ---------- aviso de pedido nuevo ---------- */
+let ac;
+function pita() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); [[880, 0], [1320, .18]].forEach(([f, d]) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.2, ac.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d + .35); o.connect(g).connect(ac.destination); o.start(ac.currentTime + d); o.stop(ac.currentTime + d + .4); }); } catch {} }
+function mira() {
+  const t = [...pedidos(), ...reservas()], ids = new Set(t.map(x => x.c));
+  if (vistos && cfg.aviso !== false) { const n = t.find(x => !vistos.has(x.c)); if (n && visible()) { pita(); toast(n.items ? `Pedido nuevo: ${n.c}, ${eur(n.total)}` : `Reserva nueva: ${n.nombre}`); } }
+  vistos = ids; avisaNuevos();
+}
+
+/* ---------- contraseña del panel ---------- */
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+async function cifra(t, sal) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(t), 'PBKDF2', false, ['deriveBits']); return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(sal), iterations: 200000 }, k, 256)); }
+let pase = ''; try { pase = sessionStorage.getItem('pn-pase') || ''; } catch {}
+const daPase = v => { pase = v; try { sessionStorage.setItem('pn-pase', v); } catch {} };
+const cerrado = () => clave && pase !== clave.h.slice(0, 20);
+
+/* ---------- pantallas ---------- */
+const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['reservas', 'Reservas'], ['carta', 'Carta'], ['clientes', 'Clientes'], ['ajustes', 'Ajustes']];
+const visible = () => !box.hidden && admin && !cerrado();
+const cab = (t, s, b = '') => `<div class="pn-cab"><div><h1>${t}</h1><p>${s}</p></div><div class="pn-acc">${b}</div></div>`;
+const vacio = (i, t, s) => `<div class="pn-vacio">${ic(i)}<b>${t}</b><p>${s}</p></div>`;
+const caja = (id, icono, t, extra, cuerpo, pie = '') => `<section class="pn-caja" id="caja-${id}"><header>${ic(icono)}<h2>${t}</h2>${extra}</header><div class="pn-cu">${cuerpo}</div>${pie ? `<footer>${pie}</footer>` : ''}</section>`;
+const inter = (id, on, t, a) => `<label class="pn-sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} data-c="${a}"><i></i><span>${t}</span></label>`;
+const filaP = o => `<button class="pn-fila" data-a="ver" data-id="${esc(o.c)}"><span><b>${esc(o.nombre)}</b><small>${esc(o.c)} · ${dia(o.t)}, ${hora(o.t)}</small></span><span class="pn-que">${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}</span><span class="pn-est">${o.prueba ? pill('Prueba', 'gris') : ''}${pill(est(o), COL[o.estado])}</span><strong>${eur(o.total)}</strong></button>`;
+
+const V = {
+  inicio() {
+    const O = pedidos(), R = reservas(), mes = O.filter(o => vende(o) && delMes(o.t)), abiertos = O.filter(o => ['nuevo', 'cocina', 'reparto'].includes(o.estado)), rn = R.filter(r => r.estado === 'nueva').length, nuevos = O.filter(o => o.estado === 'nuevo').length;
+    const hacer = [
+      nuevos && ['pedidos', nuevos === 1 ? 'Tienes 1 pedido nuevo' : `Tienes ${nuevos} pedidos nuevos`, 'Verlos'], rn && ['reservas', rn === 1 ? 'Hay 1 reserva sin confirmar' : `Hay ${rn} reservas sin confirmar`, 'Verlas'],
+      ...PLATOS.filter(p => !p.off && !quedan(p)).map(p => ['carta', `Agotado: ${p.nombre}`, 'Reponer']), ...PLATOS.filter(p => p.precio == null).map(p => ['carta', `Sin precio: ${p.nombre}`, 'Ponerlo']),
+      !cfg.whatsapp && !P.base.whatsapp && ['ajustes', 'Falta el WhatsApp del local', 'Ponerlo'], !cfg.direccion && ['ajustes', 'Falta la dirección', 'Ponerla'], !cfg.horario && ['ajustes', 'Falta el horario', 'Ponerlo'],
+    ].filter(Boolean);
+    const kpi = (t, n, s, tab) => `<button class="pn-kpi" data-a="tab" data-id="${tab}"><span>${t}</span><b>${n}</b><small>${s}</small></button>`;
+    return cab('Así va Man.hu hoy', new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), `${pill(abierto ? 'Pedidos abiertos' : 'Pedidos cerrados', abierto ? 'ver' : 'rojo')}<button class="pn-b ${abierto ? '' : 'p'}" data-a="abrir">${abierto ? 'Cerrar pedidos' : 'Abrir pedidos'}</button>`)
+      + `<div class="pn-kpis">${kpi('Ventas del mes', eur(mes.reduce((s, o) => s + o.total, 0)), mes.length === 1 ? '1 pedido' : mes.length + ' pedidos', 'pedidos')}${kpi('Por entregar', abiertos.length, 'pedidos en marcha', 'pedidos')}${kpi('Pedidos de hoy', O.filter(o => deHoy(o.t) && o.estado !== 'cancelado').length, 'con los de prueba', 'pedidos')}${kpi('Clientes', clientes().length, 'han pedido', 'clientes')}</div>`
+      + `<div class="pn-dos">${caja('hacer', 'ok', 'Por hacer', hacer.length ? pill(hacer.length, 'ama') : '', hacer.length ? hacer.map(([t, x, b]) => `<div class="pn-li"><span>${esc(x)}</span><button class="pn-l" data-a="tab" data-id="${t}">${b}</button></div>`).join('') : vacio('ok', 'Todo al día', 'No tienes nada pendiente.'))}`
+      + caja('ultimos', 'pedidos', 'Últimos pedidos', '<button class="pn-l" data-a="tab" data-id="pedidos">Ver todos</button>', O.length ? `<div class="pn-filas">${O.slice(0, 5).map(filaP).join('')}</div>` : vacio('pedidos', 'Todavía no hay pedidos', 'Cuando alguien pida en la web, saldrá aquí.')) + '</div>';
+  },
+  pedidos() {
+    return cab('Pedidos', 'Todo lo que piden tus clientes, al momento.', `<button class="pn-b p" data-a="prueba">${ic('mas')}Pedido de prueba</button>`)
+      + `<section class="pn-caja"><nav class="pn-tabs" id="pn-tabs"></nav><div class="pn-busca"><input id="pn-q" type="search" placeholder="Buscar código, nombre, email o teléfono" aria-label="Buscar pedidos" value="${esc(P.q)}">${bajar ? '<button class="pn-b" data-a="csv">Exportar CSV</button>' : ''}</div><div class="pn-filas" id="pn-lista"></div></section>`;
+  },
+  reservas() {
+    const R = reservas().sort((a, b) => (a.estado === 'nueva' ? 0 : 1) - (b.estado === 'nueva' ? 0 : 1) || String(b.dia + b.hora).localeCompare(a.dia + a.hora));
+    return cab('Reservas', 'Las mesas que te piden desde la web.')
+      + `<section class="pn-caja">${R.length ? `<div class="pn-filas">${R.map(r => { const w = waCliente(r.tel); return `<div class="pn-fila res"><span><b>${esc(r.nombre)}</b><small>${esc(r.tel)}</small></span><span class="pn-que">${esc(fechaTxt(r.dia))}, ${esc(r.hora)} · ${esc(r.personas)} ${r.personas === '1' ? 'persona' : 'personas'}</span><span class="pn-est">${r.prueba ? pill('Prueba', 'gris') : ''}${pill({ nueva: 'Sin confirmar', confirmada: 'Confirmada', rechazada: 'Rechazada' }[r.estado] || 'Sin confirmar', COL[r.estado])}</span>
+        <span class="pn-acc">${r.estado !== 'confirmada' ? `<button class="pn-b p" data-a="res" data-id="${esc(r.c)}" data-v="confirmada">Confirmar</button>` : w ? `<a class="pn-b" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(`Hola ${r.nombre}, tu mesa para ${r.personas} el ${fechaTxt(r.dia)} a las ${r.hora} está confirmada. Man.hu`)}">Avisar por WhatsApp</a>` : ''}${r.estado === 'nueva' ? `<button class="pn-b" data-a="res" data-id="${esc(r.c)}" data-v="rechazada">Rechazar</button>` : `<button class="pn-b d" data-a="resborra" data-id="${esc(r.c)}">Borrar</button>`}</span></div>`; }).join('')}</div>` : vacio('reservas', 'Todavía no hay reservas', 'Cuando alguien reserve mesa en la web, saldrá aquí.')}</section>`;
+  },
+  carta() {
+    return cab('Carta', 'Lo que cambies aquí se ve al momento en la web.', `<button class="pn-b p" data-a="plato" data-id="">${ic('mas')}Nuevo plato</button>`)
+      + `<section class="pn-caja"><div class="pn-platos">${PLATOS.map(p => `<div class="pn-plato" data-p="${esc(p.id)}"><img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}"><div class="pn-nom"><b>${esc(p.nombre)}</b>${p.off ? pill('No disponible', 'gris') : !quedan(p) ? pill('Agotado', 'rojo') : p.precio == null ? pill('Sin precio', 'ama') : pill('A la venta', 'ver')}</div>
+        <label>Precio €<input id="pr-${esc(p.id)}" data-k="precio" inputmode="decimal" value="${p.precio == null ? '' : String(p.precio).replace('.', ',')}"></label>
+        <label>Límite<input id="li-${esc(p.id)}" data-k="limite" inputmode="numeric" placeholder="Sin límite" value="${p.limite ?? ''}"><small>${p.limite != null ? `Vendidas ${vendidas[p.id] || 0}` : ''}</small></label>
+        ${inter('on-' + esc(p.id), !p.off, 'Disponible', 'dispo')}
+        <span class="pn-acc"><button class="pn-b" data-a="plato" data-id="${esc(p.id)}">Editar</button><button class="pn-b p" data-a="guardaplato" data-id="${esc(p.id)}">Guardar</button></span></div>`).join('') || vacio('carta', 'La carta está vacía', 'Añade tu primer plato.')}</div></section>
+      <p class="pn-nota">Si un plato llega a su límite, en la web sale Agotado y no se puede pedir. Los pedidos de prueba no cuentan.</p>`;
+  },
+  clientes() {
+    const L = clientes();
+    return cab('Clientes', 'Quién te pide, cuánto y cuándo.') + `<section class="pn-caja">${L.length ? `<div class="pn-filas">${L.map(c => `<div class="pn-fila cli"><span><b>${esc(c.nombre)}</b><small>${esc(c.tel)}${c.email ? ' · ' + esc(c.email) : ''}</small></span><span class="pn-que">Último: ${dia(c.t)}</span><span class="pn-est">${c.prueba ? pill('Prueba', 'gris') : ''}${pill(c.n === 1 ? '1 pedido' : c.n + ' pedidos')}</span><strong>${eur(c.total)}</strong></div>`).join('')}</div>` : vacio('clientes', 'Aún no hay clientes', 'Aparecerán aquí con su primer pedido.')}</section>`;
+  },
+  ajustes() {
+    const T = pedidos().filter(o => o.prueba).length + reservas().filter(r => r.prueba).length, ch = (b, t) => `<div class="pn-ch ${b ? 'si' : ''}">${b ? ic('ok') : '<i></i>'}${t}</div>`, n = Object.values(correos).length;
+    const campo = (id, t, v, x = '') => `<label class="pn-f">${t}<input id="${id}" value="${esc(v)}" ${x}></label>`;
+    return cab('Ajustes', 'El local, los avisos, las pruebas y los accesos.') + '<div class="pn-tres">'
+      + caja('local', 'tienda', 'Datos del local', '', campo('aj-wa', 'WhatsApp', cfg.whatsapp || P.base.whatsapp, 'inputmode="tel" placeholder="600 000 000"') + campo('aj-dir', 'Dirección', cfg.direccion || '', 'placeholder="Calle, número y ciudad" maxlength="140"') + campo('aj-hor', 'Horario', cfg.horario || '', 'placeholder="De martes a domingo, de 20:00 a 24:00" maxlength="140"'), '<button class="pn-b p" data-a="local">Guardar</button>')
+      + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Aviso en el panel<small>Suena y sale un mensaje cuando entra un pedido o una reserva.</small>', 'aviso') + inter('aj-em', !!cfg.emails, 'Emails al cliente<small>Al recibir el pedido, al salir y al entregarlo. Salen de tu Gmail, con el panel abierto y solo si el cliente deja su email.</small>', 'emails') + '<p class="pn-nota">En cocina, Repartiendo y Entregado los marcas tú dentro de cada pedido.</p>')
+      + caja('prueba', 'correo', 'Email de prueba', P.gmail === 'ok' ? pill('Gmail', 'ver') : P.gmail ? pill('Revisar', 'rojo') : '', `<label class="pn-f">Qué email<select id="em-ev">${Object.entries(TXTN).map(([k, t]) => `<option value="${k}" ${P.ev === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${campo('em-para', 'Enviar a', P.para || '', 'type="email" placeholder="tucorreo@gmail.com"')}${P.gmail && P.gmail !== 'ok' ? `<p class="pn-err">${errorCorreo(P.gmail)}</p>` : ''}<p><button class="pn-l" data-a="textos">Editar texto</button> <button class="pn-l" data-a="bandeja">Bandeja (${n})</button></p>`, '<button class="pn-b p" data-a="mailprueba">Enviar prueba</button>')
+      + caja('pruebas', 'prueba', 'Pruebas', enPruebas() ? pill('Activo', 'azul') : '', ch(PLATOS.length && PLATOS.every(p => p.precio != null), 'Todos los platos con precio') + ch(cfg.whatsapp || P.base.whatsapp, 'WhatsApp del local') + ch(cfg.direccion && cfg.horario, 'Dirección y horario') + ch(abierto, 'Pedidos abiertos') + inter('aj-pru', enPruebas(), 'Mis pedidos de la web son de prueba<small>No cuentan en las ventas ni en los límites.</small>', 'pruebas'), `<button class="pn-b d" data-a="limpia" ${T ? '' : 'disabled'}>Borrar pruebas (${T})</button><button class="pn-b p" data-a="prueba">Pedido de prueba</button>`)
+      + caja('permisos', 'clientes', 'Permisos del panel', '', `<div class="pn-li"><span><b>Propietario</b><small>Tu cuenta de Claude</small></span>${pill('Total', 'ama')}</div><p class="pn-nota">Para que entre alguien de tu equipo, pulsa Compartir en Claude, escribe su correo y ponle permiso de Editor. Cuando abra la web le saldrá el botón Panel. Un Editor también puede cambiar la web.</p>`)
+      + caja('seguridad', 'escudo', 'Seguridad', clave ? pill('Protegido', 'ver') : pill('Sin contraseña', 'ama'), `<p class="pn-nota">Contraseña del panel, aparte de la de tu cuenta. Se pide cada vez que se abre la web.</p><form id="f-clave" onsubmit="return false">${clave ? campo('pw0', 'Contraseña actual', '', 'type="password" autocomplete="current-password"') : ''}${campo('pw1', 'Nueva contraseña', '', 'type="password" autocomplete="new-password"')}${campo('pw2', 'Repítela', '', 'type="password" autocomplete="new-password"')}</form><p class="pn-err" id="pw-err" role="alert"></p>`, `${clave ? '<button class="pn-b" data-a="quitaclave">Quitarla</button>' : ''}<button class="pn-b p" data-a="clave">${clave ? 'Cambiar contraseña' : 'Poner contraseña'}</button>`)
+      + caja('stripe', 'tarjeta', 'Pagos con Stripe', pill('Sin conectar', 'ama'), '<p class="pn-nota">Ahora se paga al recoger o al recibir el pedido.</p><ol class="pn-ol"><li>Crea tu cuenta en Stripe y activa tarjeta, Apple Pay y Google Pay.</li><li>Pon la web en tu dominio con un servidor de pagos.</li><li>Stripe confirma el pago y el pedido sale como pagado.</li></ol>') + '</div>';
+  },
+};
+function clientes() {
+  const m = new Map();
+  pedidos().filter(o => o.estado !== 'cancelado').forEach(o => { const k = String(o.tel).replace(/\D/g, '').slice(-9) || o.nombre.toLowerCase(), c = m.get(k); if (c) { c.n++; c.total += o.total; c.prueba &&= o.prueba; c.email ||= o.email; } else m.set(k, { nombre: o.nombre, tel: o.tel, email: o.email, t: o.t, n: 1, total: o.total, prueba: o.prueba }); });
+  return [...m.values()];
+}
+const GR = [['todos', 'Todos', () => true], ['nuevo', 'Nuevos', o => o.estado === 'nuevo'], ['cocina', 'En cocina', o => o.estado === 'cocina'], ['reparto', 'Repartiendo', o => o.estado === 'reparto'], ['entregado', 'Entregados', o => o.estado === 'entregado']];
+const filtrados = () => { const q = P.q.trim().toLowerCase(); return pedidos().filter(GR.find(g => g[0] === P.est)[2]).filter(o => !q || [o.c, o.nombre, o.email, o.tel].join(' ').toLowerCase().includes(q)); };
+function lista() {
+  if (!$('#pn-lista')) return; const O = pedidos(), L = filtrados();
+  $('#pn-tabs').innerHTML = GR.map(([k, t, f]) => `<button data-a="est" data-id="${k}" aria-pressed="${P.est === k}">${t}<b>${O.filter(f).length}</b></button>`).join('');
+  $('#pn-lista').innerHTML = L.length ? L.map(filaP).join('') : O.length ? vacio('pedidos', 'Nada por aquí', 'No hay pedidos que coincidan.') : vacio('pedidos', 'Todavía no hay pedidos', 'Cuando alguien pida, aparecerá aquí con la hora, los platos y el total.');
+}
+
+/* ---------- pintar ---------- */
+function marco() {
+  box.innerHTML = `<aside><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><nav aria-label="Panel">${TABS.map(([k, t]) => `<button data-a="tab" data-id="${k}">${ic(k)}<span>${t}</span></button>`).join('')}</nav><a href="#inicio" class="pn-salir">${ic('salir')}<span>Cerrar panel</span></a></aside><main id="pn-main"></main>`;
+}
+function pinta() {
+  P.viejo = false;
+  if (!admin) { box.innerHTML = `<div class="pn-puerta"><h1>Panel privado</h1><p>${db === undefined ? 'Cargando...' : 'Esta cuenta no tiene permiso para entrar en el panel.'}</p><a class="pn-b" href="#inicio">Volver a la web</a></div>`; return; }
+  if (!claveLista) { box.innerHTML = '<div class="pn-puerta"><p>Cargando...</p></div>'; return; }
+  if (cerrado()) {
+    if (!$('#pw-in')) box.innerHTML = `<form class="pn-puerta" id="pn-entra"><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><h1>Panel privado</h1><label class="pn-f">Contraseña del panel<input id="pw-in" type="password" autocomplete="current-password" required></label><p class="pn-err" role="alert"></p><button class="pn-b p">Entrar</button>${dueno ? '<button type="button" class="pn-l" data-a="olvido">He olvidado la contraseña</button>' : ''}<a class="pn-l" href="#inicio">Volver a la web</a></form>`;
+    return;
+  }
+  if (!$('#pn-main')) marco();
+  $$('aside nav button', box).forEach(b => { b.setAttribute('aria-current', b.dataset.id === P.tab ? 'page' : 'false'); const n = b.dataset.id === 'pedidos' ? pedidos().filter(o => o.estado === 'nuevo').length : b.dataset.id === 'reservas' ? reservas().filter(r => r.estado === 'nueva').length : 0; b.toggleAttribute('data-n', !!n); if (n) b.dataset.n = n; });
+  $('#pn-main').innerHTML = V[P.tab](); lista();
+}
+/* si estás escribiendo no se repinta: se espera a que termines */
+const escribiendo = () => $('#pn-main .sucio') || (document.activeElement?.closest?.('#panel') && document.activeElement.matches('input:not([type=checkbox]),select'));
+function refresca() { if (box.hidden) return; if (P.tab === 'pedidos' && $('#pn-lista')) return lista(); if (escribiendo()) { P.viejo = true; return; } pinta(); }
+function ruta() {
+  const v = location.hash === '#panel', antes = !box.hidden;
+  box.hidden = !v; document.body.classList.toggle('enpanel', v);
+  if (v) { if (dlg.open) dlg.close(); pinta(); if (!antes) scrollTo(0, 0); avisaNuevos(); }
+  else if (antes) { if (hoja.open) hoja.close(); dispatchEvent(new Event('resize')); $(location.hash || '#inicio')?.scrollIntoView(); }
+}
+addEventListener('hashchange', ruta);
+
+/* ---------- ventanas ---------- */
+const abre = h => { hoja.innerHTML = `<div class="pn-hc">${h}</div>`; if (!hoja.open) hoja.showModal(); hoja.scrollTop = 0; };
+const hcab = t => `<header><h2>${t}</h2><button data-a="cierra" aria-label="Cerrar">×</button></header>`;
+const err = t => { const e = $('.pn-err', hoja); if (e) e.textContent = t; };
+function verPedido(c) {
+  const o = buscaP(c); if (!o) return hoja.close(); const w = waCliente(o.tel), s = SIG[o.estado];
+  abre(hcab(esc(o.c)) + `<p class="pn-est">${pill(est(o), COL[o.estado])}${o.prueba ? pill('Prueba', 'gris') : ''}<span>${dia(o.t)}, ${hora(o.t)}</span></p>
+    <ul class="pn-items">${o.items.map(i => `<li><span>${i.q | 0} x ${esc(i.n)}</span><b>${eur(i.q * i.e)}</b></li>`).join('')}<li class="t"><span>Total</span><b>${eur(o.total)}</b></li></ul>
+    <dl><dt>Cliente</dt><dd>${esc(o.nombre)}</dd><dt>Teléfono</dt><dd>${esc(o.tel)}</dd>${o.email ? `<dt>Email</dt><dd>${esc(o.email)}</dd>` : ''}<dt>Entrega</dt><dd>${o.modo === 'domicilio' ? 'A domicilio: ' + esc(o.dir) : 'Lo recoge en el local'}</dd>${o.nota ? `<dt>Nota</dt><dd>${esc(o.nota)}</dd>` : ''}</dl><p class="pn-err" role="alert"></p>
+    <footer>${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="${s[0]}">${sigTxt(o)}</button>` : ''}${w ? `<a class="pn-b" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(`Hola ${o.nombre}, te escribimos de Man.hu por tu pedido ${o.c}.`)}">WhatsApp al cliente</a>` : ''}${s ? `<button class="pn-b d" data-a="paso" data-id="${esc(o.c)}" data-v="cancelado" data-seguro="1">Cancelar pedido</button>` : `<button class="pn-b d" data-a="borrapedido" data-id="${esc(o.c)}" data-seguro="1">Borrar</button>`}</footer>`);
+}
+let fotoNueva = null;
+function verPlato(id) {
+  const p = PLATOS.find(p => p.id === id) || { id: '', tipo: 'otro', nombre: '', precio: null, txt: '', img: '' }; fotoNueva = null;
+  const f = (i, t, x) => `<label class="pn-f">${t}${x}</label>`;
+  abre(hcab(id ? 'Editar plato' : 'Nuevo plato') + `<form id="f-plato" data-id="${esc(id)}">
+    ${assets ? `<div class="pn-foto"><img id="pl-ver" src="${foto(p)}" alt=""><label class="pn-b">Cambiar foto<input id="pl-foto" type="file" accept="image/jpeg,image/png,image/webp"></label></div>` : ''}
+    ${f('', 'Nombre', `<input id="pl-nombre" required maxlength="60" value="${esc(p.nombre)}">`)}${f('', 'Descripción', `<textarea id="pl-txt" maxlength="260" rows="3">${esc(p.txt)}</textarea>`)}
+    <div class="pn-par">${f('', 'Precio €', `<input id="pl-precio" inputmode="decimal" value="${p.precio == null ? '' : String(p.precio).replace('.', ',')}">`)}${f('', 'Límite de unidades', `<input id="pl-limite" inputmode="numeric" placeholder="Sin límite" value="${p.limite ?? ''}">`)}</div>
+    ${f('', 'Sección', `<select id="pl-tipo">${[['hamburguesa', 'Menú'], ['empanada', 'Empanadas'], ['otro', 'Otros']].map(([k, t]) => `<option value="${k}" ${p.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
+    ${id && p.limite != null ? `<p class="pn-nota">Vendidas: ${vendidas[id] || 0}. <button type="button" class="pn-l" data-a="cero" data-id="${esc(id)}">Volver a 0</button></p>` : ''}<p class="pn-err" role="alert"></p>
+    <footer><button class="pn-b p">Guardar</button>${id ? `<button type="button" class="pn-b d" data-a="borraplato" data-id="${esc(id)}" data-seguro="1">Quitar de la carta</button>` : ''}</footer></form>`);
+}
+const num = (t, entero) => { t = String(t).trim().replace(/[€\s]/g, '').replace(',', '.'); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 && n < 10000 && (!entero || Number.isInteger(n)) ? Math.round(n * 100) / 100 : NaN; };
+async function encoge(file) {
+  const i = await createImageBitmap(file), k = Math.min(1, 1100 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  const png = file.type !== 'image/jpeg'; return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(), png ? 'image/webp' : 'image/jpeg', .86));
+}
+function verTextos(ev) {
+  const [a, t] = texto(ev);
+  abre(hcab('Texto: ' + TXTN[ev]) + `<label class="pn-f">Asunto<input id="tx-a" maxlength="140" value="${esc(a)}"></label><label class="pn-f">Mensaje<textarea id="tx-t" rows="10" maxlength="2000">${esc(t)}</textarea></label><p class="pn-nota">Se rellenan solos: {nombre} {codigo} {platos} {total} {estado}</p><p class="pn-err" role="alert"></p><footer><button class="pn-b p" data-a="guardatexto" data-id="${ev}">Guardar</button></footer>`);
+}
+
+/* ---------- acciones ---------- */
+const cfgSet = x => guarda('config/site', x);
+const dePrueba = async () => {
+  const l = PLATOS.filter(p => sePide(p) && p.precio != null).slice(0, 2); if (!l.length) return toast('Pon precio a algún plato primero');
+  const items = l.map((p, i) => ({ id: p.id, n: p.nombre, q: i + 1, e: p.precio })), n = new Date();
+  await guarda('orders/panel-' + n.getFullYear() + '-' + (n.getMonth() + 1), { p: { [codigo()]: { t: Date.now(), estado: 'nuevo', items, total: items.reduce((s, i) => s + i.q * i.e, 0), nombre: 'Cliente de prueba', tel: '600 000 000', email: '', modo: 'recoger', dir: '', nota: '', prueba: true, cuenta: false } } });
+};
+const A = {
+  tab: d => { P.tab = d.id; pinta(); scrollTo(0, 0); },
+  est: d => { P.est = d.id; lista(); },
+  ver: d => verPedido(d.id), cierra: () => hoja.close(),
+  abrir: async () => { const v = !abierto; await cfgSet({ abierto: v }); toast(v ? 'Pedidos abiertos' : 'Pedidos cerrados'); },
+  prueba: async () => { await dePrueba(); if (P.tab === 'ajustes') toast('Pedido de prueba creado'); },
+  paso: async d => { await estado(buscaP(d.id), d.v); if (d.v === 'cancelado' || d.v === 'entregado') hoja.close(); else verPedido(d.id); toast(`${d.id}: ${EST[d.v].toLowerCase()}`); },
+  borrapedido: async d => { await db.doc('orders/' + buscaP(d.id).doc).update({ p: { [d.id]: null } }); hoja.close(); toast('Pedido borrado'); },
+  res: async d => { await cambia(reservas().find(r => r.c === d.id), 'r', { estado: d.v }); toast(d.v === 'confirmada' ? 'Reserva confirmada' : 'Reserva rechazada'); },
+  resborra: async d => { await db.doc('orders/' + reservas().find(r => r.c === d.id).doc).update({ r: { [d.id]: null } }); toast('Reserva borrada'); },
+  plato: d => verPlato(d.id),
+  guardaplato: async (d, b) => {
+    const f = b.closest('.pn-plato'), precio = num($('[data-k=precio]', f).value), limite = num($('[data-k=limite]', f).value, true);
+    if (Number.isNaN(precio)) return toast('El precio no es válido'); if (Number.isNaN(limite)) return toast('El límite tiene que ser un número entero');
+    await guarda('products/' + d.id, { precio, limite }); $$('.sucio', f).forEach(e => e.classList.remove('sucio')); b.blur(); toast('Guardado'); refresca();
+  },
+  cero: async d => { await guarda('stock/' + d.id, { v: 0 }); hoja.close(); toast('Vendidas a 0'); },
+  borraplato: async d => { if (BASE.some(p => p.id === d.id)) await guarda('products/' + d.id, { borrado: true }); else await db.doc('products/' + d.id).delete(); hoja.close(); toast('Plato quitado de la carta'); },
+  local: async () => {
+    let w = $('#aj-wa').value.replace(/\D/g, ''); if (w.length === 9) w = '34' + w; if (w && (w.length < 10 || w.length > 15)) return toast('Revisa el número de WhatsApp');
+    await cfgSet({ whatsapp: w, direccion: corta($('#aj-dir').value, 140), horario: corta($('#aj-hor').value, 140) }); limpio(); toast('Guardado');
+  },
+  textos: () => verTextos($('#em-ev').value),
+  guardatexto: async d => { const a = $('#tx-a').value.trim(), t = $('#tx-t').value.trim(); if (!a || !t) return err('Escribe el asunto y el mensaje.'); await cfgSet({ textos: { [d.id]: { a, t } } }); hoja.close(); toast('Texto guardado'); },
+  bandeja: () => { const L = Object.entries(correos).sort((a, b) => b[1].t - a[1].t); abre(hcab('Bandeja de emails') + (L.length ? L.map(([, m]) => `<div class="pn-li"><span><b>${esc(m.para)}</b><small>${esc(m.c)} · ${esc(TXTN[m.ev])} · ${dia(m.t)}, ${hora(m.t)}</small></span>${m.fin === 'error' ? `<button class="pn-l" data-a="reenvia" data-id="${esc(m.c)}" data-v="${esc(m.ev)}">Reintentar</button>` : pill(m.fin === 'enviado' ? 'Enviado' : 'Enviando', m.fin === 'enviado' ? 'ver' : 'ama')}</div>`).join('') : vacio('correo', 'No hay emails', 'Aquí salen los que se envían a tus clientes.'))); },
+  reenvia: async d => { const o = buscaP(d.id); hoja.close(); if (!o) return toast('Ese pedido ya no existe'); if (!cfg.emails) return toast('Activa antes los emails al cliente'); await avisa(o, d.v, true); toast(P.gmail === 'ok' ? 'Email enviado' : errorCorreo(P.gmail)); },
+  mailprueba: async () => {
+    P.ev = $('#em-ev').value; P.para = $('#em-para').value.trim(); if (!esCorreo(P.para)) return toast('Escribe el correo donde quieres recibirlo');
+    const p = PLATOS.find(p => p.precio != null), o = { c: 'MH-PRUEBA', nombre: 'Cliente', estado: P.ev === 'recibido' ? 'nuevo' : P.ev, modo: 'domicilio', total: p?.precio || 0, items: p ? [{ q: 1, n: p.nombre }] : [] };
+    try { await envia(P.para, P.ev, o, '[PRUEBA] '); toast('Email de prueba enviado'); } catch { toast(errorCorreo(P.gmail)); } limpio(); pinta();
+  },
+  limpia: async () => {
+    for (const [doc, d] of Object.entries(datos)) { const x = {}; for (const k of ['p', 'r']) for (const [c, v] of Object.entries(d[k] || {})) if (v?.prueba) (x[k] ||= {})[c] = null; if (x.p || x.r) await db.doc('orders/' + doc).update(x); }
+    toast('Pruebas borradas');
+  },
+  clave: async () => {
+    const e = $('#pw-err'), a = $('#pw1').value; if (clave && await cifra($('#pw0').value, clave.s) !== clave.h) return e.textContent = 'La contraseña actual no es correcta.';
+    if (a.length < 6) return e.textContent = 'Pon al menos 6 caracteres.'; if (a !== $('#pw2').value) return e.textContent = 'Las dos contraseñas no coinciden.';
+    const s = hex(crypto.getRandomValues(new Uint8Array(16))), h = await cifra(a, s); daPase(h.slice(0, 20)); await db.doc('private/clave').set({ s, h }); limpio(); toast('Contraseña guardada'); pinta();
+  },
+  quitaclave: async () => { if (await cifra($('#pw0').value, clave.s) !== clave.h) return $('#pw-err').textContent = 'Escribe la contraseña actual para quitarla.'; await db.doc('private/clave').delete(); limpio(); toast('Contraseña quitada'); },
+  olvido: async () => { await db.doc('private/clave').delete(); toast('Contraseña quitada. Puedes poner otra en Ajustes.'); },
+  csv: async () => {
+    const q = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, L = filtrados(); if (!L.length) return toast('No hay pedidos que exportar');
+    const t = '\ufeff' + [['Código', 'Fecha', 'Hora', 'Estado', 'Cliente', 'Teléfono', 'Email', 'Entrega', 'Dirección', 'Platos', 'Total', 'Prueba'], ...L.map(o => [o.c, new Date(o.t).toLocaleDateString('es-ES'), hora(o.t), est(o), o.nombre, o.tel, o.email, o.modo, o.dir, o.items.map(i => `${i.q} x ${i.n}`).join(', '), o.total.toFixed(2).replace('.', ','), o.prueba ? 'Sí' : 'No'])].map(r => r.map(q).join(';')).join('\r\n');
+    try { await bajar.save({ filename: 'pedidos-manhu.csv', data: t }); } catch (e) { if (e?.code !== 'declined') toast('No se ha podido exportar'); }
+  },
+};
+const limpio = () => { $$('#pn-main .sucio').forEach(e => e.classList.remove('sucio')); if (document.activeElement?.closest?.('#panel')) document.activeElement.blur(); };
+async function pulsa(e) {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const d = b.dataset;
+  if ((d.seguro || ['limpia', 'resborra', 'olvido'].includes(d.a)) && !d.si) { d.si = 1; const t = b.textContent; b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(() => { if (b.isConnected && d.si) { delete d.si; b.textContent = t; } }, 4000); return; }
+  if (P.ocupado) return; const larga = !['tab', 'est', 'ver', 'cierra', 'plato', 'textos', 'bandeja'].includes(d.a); if (larga) { P.ocupado = true; b.disabled = true; }
+  try { await A[d.a](d, b); } catch (x) { console.error(x); const t = 'No se ha podido guardar. Prueba otra vez.'; hoja.open ? err(t) : toast(t); }
+  if (larga) { P.ocupado = false; b.disabled = false; }
+}
+box.addEventListener('click', pulsa); hoja.addEventListener('click', e => e.target === hoja ? hoja.close() : pulsa(e));
+box.addEventListener('input', e => { if (e.target.id === 'pn-q') { P.q = e.target.value; return lista(); } if (e.target.type !== 'checkbox') e.target.classList.add('sucio'); });
+box.addEventListener('focusout', () => setTimeout(() => { if (P.viejo && !box.hidden && !escribiendo()) pinta(); }, 250));
+box.addEventListener('change', async e => {
+  const c = e.target.dataset.c, on = e.target.checked; if (!c) return;
+  try {
+    if (c === 'dispo') await guarda('products/' + e.target.closest('.pn-plato').dataset.p, { off: !on });
+    if (c === 'aviso') await cfgSet({ aviso: on });
+    if (c === 'pruebas') await cfgSet({ pruebas: on });
+    if (c === 'emails') await cfgSet({ emails: on ? Date.now() : 0 });
+    if (c === 'aviso' && on) pita(); toast('Guardado');
+  } catch { e.target.checked = !on; toast('No se ha podido guardar'); }
+});
+box.addEventListener('submit', async e => {
+  e.preventDefault(); if (e.target.id !== 'pn-entra') return; const m = $('.pn-err', e.target);
+  if (fallos >= 5) { m.textContent = 'Demasiados intentos. Espera 30 segundos.'; return; }
+  const h = await cifra($('#pw-in').value, clave.s);
+  if (h === clave.h) { fallos = 0; daPase(h.slice(0, 20)); box.innerHTML = ''; pinta(); avisaNuevos(); } else { m.textContent = 'Contraseña incorrecta.'; if (++fallos === 5) setTimeout(() => fallos = 0, 30000); }
+});
+hoja.addEventListener('change', async e => {
+  if (e.target.id !== 'pl-foto' || !e.target.files[0]) return;
+  try { fotoNueva = await encoge(e.target.files[0]); $('#pl-ver').src = URL.createObjectURL(fotoNueva); err(''); } catch { fotoNueva = null; err('No se ha podido leer esa foto. Prueba con una JPG o PNG.'); }
+});
+hoja.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, b = $('footer .p', f), precio = num($('#pl-precio').value), limite = num($('#pl-limite').value, true), nombre = $('#pl-nombre').value.trim();
+  if (Number.isNaN(precio)) return err('El precio no es válido.'); if (Number.isNaN(limite)) return err('El límite tiene que ser un número entero.'); if (!nombre) return err('Escribe el nombre.');
+  const x = { nombre, precio, limite, txt: $('#pl-txt').value.trim(), tipo: $('#pl-tipo').value }, id = f.dataset.id || 'p' + Date.now().toString(36);
+  b.disabled = true; b.textContent = 'Guardando...';
+  try { if (fotoNueva) { x.asset = (await assets.upload(fotoNueva)).id; x.foto = true; } if (!f.dataset.id) x.orden = Math.round(Date.now() / 1000); await guarda('products/' + id, x); hoja.close(); toast('Plato guardado'); }
+  catch { err('No se ha podido guardar. Prueba otra vez.'); b.disabled = false; b.textContent = 'Guardar'; }
+});
+
+/* ---------- arranque ---------- */
+/* si la página se actualiza sola, no se pierde lo escrito en los formularios de la web */
+const campos = () => $$('.pide input, [data-book] input, [data-book] select, [data-join] input');
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ tab: P.tab, f: campos().map(e => e.type === 'radio' ? e.checked : e.value) }));
+const vuelve = d => { if (d?.tab && V[d.tab]) P.tab = d.tab; d?.f?.forEach((v, i) => { const e = campos()[i]; if (!e) return; if (typeof v === 'boolean') e.checked = v; else if (v) e.value = v; }); $('.pide').onchange(); if (!box.hidden) pinta(); };
+hot?.ready ? hot.ready(vuelve) : vuelve(hot?.data);
+ruta();
+(async () => {
+  if (!window.claude?.use) { db = null; ruta(); return; }
+  try { [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); } catch { db = null; }
+  if (!db) { db = null; ruta(); return; }
+  try { [dueno, yo] = [!!await user?.isOwner(), await user?.id()]; admin = dueno || !!await user?.canEdit(); } catch {}
+  const mal = () => { if (admin) toast('Se ha perdido la conexión. Vuelve a abrir la página.'); };
+  db.doc('config/site').onSnapshot(s => { cfg = lee(s) || {}; aplica(); }, mal);
+  db.collection('products').onSnapshot(s => { prods = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); aplica(); }, mal);
+  db.collection('stock').onSnapshot(s => { for (const k in vendidas) delete vendidas[k]; s.docs.forEach(d => vendidas[d.id] = d.data().v || 0); aplica(); }, mal);
+  if (yo && (await user.can?.('data.write').catch(() => null)) !== false) { enviaPedido = P.pide; enviaReserva = P.reserva; pintaPedido(); }
+  if (!admin) { ruta(); return; }
+  $('.panel-btn').hidden = false;
+  claude.use('assets').then(x => assets = x, () => {}); claude.use('downloads').then(x => { bajar = x; refresca(); }, () => {}); claude.use('mcp').then(x => { mcp = x; avisaNuevos(); }, () => {});
+  db.doc('private/clave').onSnapshot(s => { clave = lee(s); claveLista = true; $('#pn-main') && cerrado() && (box.innerHTML = ''); if (!box.hidden) refresca(); }, mal);
+  db.collection('correos').onSnapshot(s => { correos = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (!s.metadata?.fromCache) correosListos = true; avisaNuevos(); if (P.tab === 'ajustes') refresca(); }, mal);
+  db.collection('orders').onSnapshot(s => { datos = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); mira(); refresca(); marcas(); }, mal);
+  ruta();
+})();
+function marcas() { if (visible() && P.tab === 'pedidos' && $('#pn-main')) { const n = pedidos().filter(o => o.estado === 'nuevo').length, b = $('aside [data-id=pedidos]', box); b.toggleAttribute('data-n', !!n); if (n) b.dataset.n = n; } }
+}
