@@ -24,7 +24,7 @@ function formas() {
   $('.pg-formas', form).innerHTML = l.map(k => `<label class="pg-op"><input type="radio" name="pago" value="${k}" ${k === cual ? 'checked' : ''}>${logoPago(k)}<span><b>${PAGOS[k].n}</b><small>${PAGOS[k].d}</small></span><i></i></label>`).join('');
 }
 function resumen() {
-  $('.pg-res', pg).innerHTML = `<h3>Tu pedido</h3><ul>${enPedido().map(p => `<li><img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}"><span>${esc(p.nombre)}<small>${pedido[p.id]} x ${precio(p)}</small></span><b>${eur((p.precio || 0) * pedido[p.id])}</b></li>`).join('')}</ul><p class="pg-total"><span>Total</span><b>${eur(suma())}</b></p><p class="pg-modo">Te lo llevamos a casa</p>`;
+  $('.pg-res', pg).innerHTML = `<h3>Tu pedido</h3><ul>${enPedido().map(p => `<li>${mini(p)}<span>${esc(p.nombre)}<small>${pedido[p.id]} x ${precio(p)}</small></span><b>${eur((p.precio || 0) * pedido[p.id])}</b></li>`).join('')}</ul><p class="pg-total"><span>Total</span><b>${eur(suma())}</b></p><p class="pg-modo">Te lo llevamos a casa</p>`;
 }
 function ve(n) {
   paso = n; pg.dataset.paso = n; err('');
@@ -40,7 +40,7 @@ function armaPedido() {
   const f = datosF();
   return { c: codigo, t: Date.now(), estado: 'nuevo', items: enPedido().map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio })), total: Math.round(suma() * 100) / 100, nombre: f.nombre.slice(0, 60), tel: f.tel.slice(0, 20), modo: 'domicilio', dir: dirTexto(f).slice(0, 300), partes: { calle: f.calle, piso: f.piso, cp: f.cp, ciudad: f.ciudad, indica: f.indica }, nota: (f.nota || '').slice(0, 200), pago: f.pago, pagado: false };
 }
-const listaP = o => `<ul class="pg-lis">${o.items.map(i => { const p = PLATOS.find(p => p.id === i.id); return `<li>${p ? `<img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}">` : ''}<span><b>${i.q} x ${esc(i.n)}</b><small>${eur(i.e)} por unidad</small></span><b>${eur(i.q * i.e)}</b></li>`; }).join('')}<li><b>Total</b><b>${eur(o.total)}</b></li></ul>`;
+const listaP = o => `<ul class="pg-lis">${o.items.map(i => { const p = PLATOS.find(p => p.id === i.id); return `<li>${p ? mini(p) : ''}<span><b>${i.q} x ${esc(i.n)}</b><small>${eur(i.e)} por unidad</small></span><b>${eur(i.q * i.e)}</b></li>`; }).join('')}<li><b>Total</b><b>${eur(o.total)}</b></li></ul>`;
 function confirmar() {
   const caja = $('.pg-conf', form), si = paso === 2;
   caja.hidden = !si; $('[data-pg-sigue]', pg).textContent = paso === 1 ? 'Elegir forma de pago' : 'Continuar';

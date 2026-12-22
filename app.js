@@ -34,6 +34,8 @@ const precio = p => p.precio == null ? 'Precio pendiente' : eur(p.precio);
 const BASE = PLATOS.map(p => ({ ...p })), vendidas = {};
 let abierto = true, enviaPedido = null, apunta = null;
 const foto = p => p.asset ? '/_blob/' + encodeURIComponent(p.asset) : 'img/' + esc(p.img || 'logo.png');
+/* foto pequeña con su fondo, para la cesta y el pedido */
+const mini = p => `<img class="mi${p.foto ? ' ph' : p.tipo === 'empanada' ? ' losa' : ''}" src="${foto(p)}" alt="">`;
 const quedan = p => p.limite == null ? 99 : Math.max(0, p.limite - (vendidas[p.id] || 0));
 const sePide = p => !p.off && quedan(p) > 0;
 
@@ -173,7 +175,7 @@ function pintaPedido() {
   PLATOS.forEach(p => { if (pedido[p.id] > 0) pedido[p.id] = sePide(p) ? Math.min(pedido[p.id], quedan(p), 50) : 0; });
   const l = PLATOS.filter(p => pedido[p.id] > 0);
   $('[data-count]').textContent = l.reduce((s, p) => s + pedido[p.id], 0);
-  $('.cart-l').innerHTML = l.length ? l.map(p => `<div class="row"><img src="${foto(p)}" alt=""><div><h3>${esc(p.nombre)}</h3><small>${precio(p)}</small></div>
+  $('.cart-l').innerHTML = l.length ? l.map(p => `<div class="row">${mini(p)}<div><h3>${esc(p.nombre)}</h3><small>${precio(p)}</small></div>
     <div class="qty"><button data-q="${esc(p.id)}" data-n="-1" aria-label="Quitar ${esc(p.nombre)}">−</button><b>${pedido[p.id]}</b><button data-q="${esc(p.id)}" data-n="1" aria-label="Sumar ${esc(p.nombre)}">+</button></div></div>`).join('') : '<p>Todavía no has añadido nada. Elige algo de la carta.</p>';
   $('[data-send]').textContent = !abierto ? 'Pedidos cerrados ahora' : 'Hacer pedido';
   $('.total').textContent = !l.length ? '' : l.some(p => p.precio == null) ? 'Total: pendiente de precios' : 'Total: ' + eur(l.reduce((s, p) => s + p.precio * pedido[p.id], 0));
