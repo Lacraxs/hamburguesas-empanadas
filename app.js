@@ -90,10 +90,7 @@ function carrusel(el, items, alCambiar) {
   addEventListener('resize', () => { cancelAnimationFrame(raf); pos = 0; pinta(); });
   if (!quieto) setInterval(() => { if (libre && x0 == null && !document.hidden) ajusta(1); }, 2800);
   pinta();
-  return l => { llena(l); pinta(); };
 }
-const fichas = () => PLATOS.map(p => `<div class="it"><img class="${p.foto ? 'round' : ''}" src="${foto(p)}" alt="" draggable="false"><h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p></div>`);
-const llenaPlatos = carrusel($('[data-car=platos]'), fichas());
 /* todo lo que depende de la carta: se repite cuando se cambia algo en el panel */
 function pintaCarta() {
   $('.tabs [data-f=otro]').hidden = !PLATOS.some(p => p.tipo === 'otro');

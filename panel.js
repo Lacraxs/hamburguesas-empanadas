@@ -76,7 +76,7 @@ function aplica() {
   for (const k of Object.keys(PAGOS)) COBRO[k] = cfg.pagos?.[k] !== false;
   abierto = cfg.abierto !== false;
   const h = JSON.stringify([PLATOS, vendidas]);
-  if (h !== huella) { huella = h; pintaCarta(); llenaPlatos(fichas()); }
+  if (h !== huella) { huella = h; pintaCarta(); }
   pintaNegocio(); if (!P.enviando) { pintaPedido(); refrescaPago(); }
   refresca();
 }

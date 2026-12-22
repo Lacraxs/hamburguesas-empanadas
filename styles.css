@@ -92,16 +92,13 @@ h3{font-size:25px}
 @keyframes walk{from{transform:rotate(-2deg)}to{transform:rotate(2deg) translateY(-6px)}}
 
 /* carruseles */
-.day,.ings{padding:76px 0 84px;text-align:center;overflow:hidden}
-.spin{width:128px;margin:0 auto 22px;animation:spin 14s linear infinite}.spin text{font:700 12px var(--h);fill:var(--ink)}
-@keyframes spin{to{transform:rotate(1turn)}}
+.ings{padding:76px 0 84px;text-align:center;overflow:hidden}
 .car{margin-top:36px;cursor:grab;touch-action:pan-y;user-select:none}.car.drag{cursor:grabbing}
 .track{display:flex;will-change:transform}
 .it{flex:0 0 clamp(230px,23vw,340px);padding:16px;border-radius:12px;transition:background .3s}
 .it:hover{background:#fff}
 .it img{height:190px;width:auto;margin:0 auto 18px;object-fit:contain;pointer-events:none;transition:transform .5s var(--ease)}
 .it:hover img{transform:translateY(-10px) rotate(-5deg) scale(1.06)}
-.it img.round{width:190px;border-radius:50%;object-fit:cover}
 .it p{color:var(--mut);max-width:240px;margin:6px auto 0}
 
 /* promos */
