@@ -29,13 +29,17 @@
   const c = document.querySelector('.cg'), i = c.querySelector('i'), h = document.documentElement;
   const calma = matchMedia('(prefers-reduced-motion:reduce)').matches, dura = calma ? 900 : 2500, t0 = performance.now();
   let lista = document.readyState === 'complete', v = 0;
+  /* al abrir se empieza siempre arriba, aunque el móvil recuerde por dónde iba o quede un #apartado en la dirección */
+  const arriba = () => { if (scrollY) scrollTo({ top: 0, behavior: 'instant' }); };
+  try { history.scrollRestoration = 'manual'; if (location.hash && location.hash !== '#panel') history.replaceState(null, '', location.pathname + location.search); } catch {}
+  const fijo = setInterval(arriba, 40);
   h.classList.add('cargando'); addEventListener('load', () => lista = true);
   const paso = setInterval(() => {
     const t = performance.now() - t0, ok = lista || t > 7000;
     v = Math.max(v, Math.min(t / dura, ok ? 1 : .9)); i.style.transform = `scaleX(${v})`;
     if (v < 1) return;
     clearInterval(paso);
-    setTimeout(() => { c.classList.add('fuera'); setTimeout(() => h.classList.remove('cargando'), calma ? 0 : 380); setTimeout(() => c.remove(), calma ? 60 : 1100); }, 180);
+    setTimeout(() => { c.classList.add('fuera'); setTimeout(() => h.classList.remove('cargando'), calma ? 0 : 380); setTimeout(() => { arriba(); clearInterval(fijo); c.remove(); }, calma ? 60 : 1000); }, 180);
   }, 40);
 })();
 </script>

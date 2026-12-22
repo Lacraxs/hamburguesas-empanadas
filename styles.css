@@ -244,7 +244,7 @@ a[data-a-cuenta]{display:none}
 }
 /* pantalla de carga: la hamburguesa se monta capa a capa */
 .cargando{overflow:hidden}.cargando main *{animation-play-state:paused!important}
-.cg{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#fe2c0f;overflow:hidden;transition:transform .65s cubic-bezier(.7,0,.2,1) .3s}
+.cg{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#fe2c0f;overflow:hidden;touch-action:none;overscroll-behavior:contain;transition:transform .65s cubic-bezier(.7,0,.2,1) .3s}
 .cg-in{display:flex;flex-direction:column;align-items:center;gap:clamp(18px,4vh,34px);width:min(74vw,300px)}
 .cg-logo{position:relative;z-index:2;width:100%;height:auto;animation:cgLogo .5s var(--ease) both}
 .cg-vuela{width:64%;transition:transform .45s cubic-bezier(.6,-.06,.8,.4)}.cg-h{display:block;width:100%;overflow:visible}
