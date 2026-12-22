@@ -7,9 +7,9 @@ const NEGOCIO = {
 // precio en euros, por ejemplo 8.5 (null = todavía sin precio)
 const PLATOS = [
   { id: 'hamburguesa', tipo: 'hamburguesa', nombre: 'Menú hamburguesa y patatas', precio: 12, img: 'menu.png', txt: 'Hamburguesa completa con patatas fritas incluidas. Lleva carne, pollo a la plancha, chuleta, huevo, chorizo, bacon, ensalada rayada, maíz y patatas pajitas.' },
-  { id: 'emp-pollo', tipo: 'empanada', nombre: 'Empanada de pollo', precio: 4, img: 'emp-pollo.jpg', foto: true, txt: 'Rellena de pollo jugoso.' },
-  { id: 'emp-carne', tipo: 'empanada', nombre: 'Empanada de carne', precio: 4, img: 'emp-carne.jpg', foto: true, txt: 'Rellena de carne bien sazonada.' },
-  { id: 'emp-jyq', tipo: 'empanada', nombre: 'Empanada de jamón y queso', precio: 4, img: 'emp-jyq.jpg', foto: true, txt: 'Jamón y queso fundido.' },
+  { id: 'emp-pollo', tipo: 'empanada', nombre: 'Empanada de pollo', precio: 4, img: 'emp-pollo.webp', txt: 'Masa dorada y crujiente, rellena de pollo desmechado, jugoso y bien sazonado.' },
+  { id: 'emp-carne', tipo: 'empanada', nombre: 'Empanada de carne', precio: 4, img: 'emp-carne.webp', txt: 'Masa dorada y crujiente, rellena de carne picada, jugosa y bien sazonada.' },
+  { id: 'emp-jyq', tipo: 'empanada', nombre: 'Empanada de jamón y queso', precio: 4, img: 'emp-jyq.webp', txt: 'Masa dorada y crujiente, rellena de taquitos de jamón y mucho queso fundido.' },
 ];
 const INGREDIENTES = [
   ['Carne', 'i-carne.png', 'A la parrilla, en la base.', '#e9c7a5'],
