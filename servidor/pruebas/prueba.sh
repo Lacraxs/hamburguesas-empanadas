@@ -14,7 +14,10 @@ pide() { curl -s -w ' %{http_code}' -H "Origin: ${2:-https://manhu.test}" -H 'Co
 ve() { if [[ "$2" == *"$3"* ]]; then echo "bien  $1"; else echo "MAL   $1: $2"; mal=1; fi; }
 r=$(pide "$P"); ve 'pedido correcto, total del servidor' "$r" '"total":20,"avisado":true} 200'
 ve 'dos mensajes' "$(wc -l < "$REGISTRO")" 2
-ve 'al local con los platos' "$(sed -n 1p "$REGISTRO")" '1 × Menú hamburguesa y patatas (12,00 €) + 2 × Empanada de pollo (8,00 €)'
+ve 'al local con los platos' "$(sed -n 1p "$REGISTRO")" '"text":"1 × Menú hamburguesa y patatas — 12,00 €"},{"type":"text","text":"2 × Empanada de pollo — 8,00 €"}'
+ve 'plantilla de dos platos' "$(sed -n 1p "$REGISTRO")" '"name":"pedido_nuevo_2"'
+ve 'sin nota' "$(sed -n 1p "$REGISTRO")" 'Sin nota'
+ve 'número de datos = huecos de la plantilla' "$(sed -n 1p "$REGISTRO" | grep -o '"type":"text"' | wc -l)" "$(sed -n '/`pedido_nuevo_2`/,/━━/p' "$aqui/../LEEME.md" | grep -o '{{[0-9]*}}' | wc -l)"
 ve 'sin saltos de línea' "$(sed -n 1p "$REGISTRO")" 'Toca dos veces'
 ve 'al cliente' "$(sed -n 2p "$REGISTRO")" '"to":"34600123123"'
 ve 'otra web' "$(pide "$P" https://otra.test)" 403

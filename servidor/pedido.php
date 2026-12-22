@@ -61,12 +61,14 @@ if (strlen($b) > 20000) falla(413, 'Pedido demasiado largo.');
 $p = json_decode($b, true); if (!is_array($p)) falla(400, 'Pedido no válido.');
 
 /* los precios salen de aquí, no de lo que diga el navegador */
-$total = 0.0; $lineas = [];
+$total = 0.0; $platos = [];
 foreach (is_array($p['items'] ?? null) ? array_slice($p['items'], 0, 30) : [] as $i) {
   $plato = is_array($i) && is_string($i['id'] ?? null) ? ($c['carta'][$i['id']] ?? null) : null; $n = is_array($i) ? ($i['q'] ?? 0) : 0;
   if (!$plato || !is_int($n) || $n < 1 || $n > 50) falla(422, 'Hay un plato que ya no está en la carta.');
-  $total += $n * $plato[1]; $lineas[] = "$n × {$plato[0]} (" . euros($n * $plato[1]) . ')';
+  $platos[$i['id']] = ($platos[$i['id']] ?? 0) + $n;
 }
+$lineas = [];
+foreach ($platos as $id => $n) { [$que, $vale] = $c['carta'][$id]; $total += $n * $vale; $lineas[] = "$n × $que — " . euros($n * $vale); }
 if (!$lineas) falla(422, 'El pedido está vacío.');
 $d = is_array($p['partes'] ?? null) ? $p['partes'] : [];
 $nombre = limpia($p['nombre'] ?? '', 60); $calle = limpia($d['calle'] ?? '', 110); $cp = limpia($d['cp'] ?? '', 5); $ciudad = limpia($d['ciudad'] ?? '', 60);
@@ -79,8 +81,12 @@ if (!dejaPasar($c['datos'], [['ip ' . ($_SERVER['REMOTE_ADDR'] ?? ''), 5], ["tel
 $codigo = 'MH-'; for ($i = 0; $i < 5; $i++) $codigo .= '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[random_int(0, 31)];
 $comida = implode(' + ', $lineas); if (mb_strlen($comida) > 600) $comida = mb_substr($comida, 0, 597) . '...';
 
+/* una plantilla por número de platos distintos (pedido_nuevo_1 a pedido_nuevo_4), para que cada uno salga en su línea;
+   si hay más de 4, los que sobran van juntos en la última */
+$filas = count($lineas) > 4 ? [...array_slice($lineas, 0, 3), implode(' + ', array_slice($lineas, 3))] : $lineas;
+
 /* si el aviso al local no sale, el pedido no se da por recibido y al cliente no se le confirma nada */
-if (!manda($c, $c['whatsapp_local'], $c['plantilla_local'], [$codigo, $comida, euros($total), $nombre, '+' . $tel, $calle, limpia($d['piso'] ?? '', 30), $cp, $ciudad, limpia($d['indica'] ?? '', 80), $pago, limpia($p['nota'] ?? '', 200)]))
+if (!manda($c, $c['whatsapp_local'], $c['plantilla_local'] . '_' . count($filas), [$codigo, ...$filas, euros($total), $nombre, '+' . $tel, $calle, limpia($d['piso'] ?? '', 30), $cp, $ciudad, limpia($d['indica'] ?? '', 80), $pago, limpia($p['nota'] ?? '', 200) ?: 'Sin nota']))
   falla(502, 'No se ha podido enviar el pedido. Prueba otra vez.');
 $avisado = manda($c, $tel, $c['plantilla_cliente'], [$nombre, $codigo, $comida, euros($total), $pago]);
 fin(200, ['ok' => true, 'codigo' => $codigo, 'total' => $total, 'avisado' => $avisado]);
