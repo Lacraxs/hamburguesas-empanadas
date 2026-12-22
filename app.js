@@ -35,7 +35,7 @@ const BASE = PLATOS.map(p => ({ ...p })), vendidas = {};
 let abierto = true, enviaPedido = null, apunta = null;
 const foto = p => p.asset ? '/_blob/' + encodeURIComponent(p.asset) : 'img/' + esc(p.img || 'logo.png');
 /* foto pequeña con su fondo, para la cesta y el pedido */
-const mini = p => `<img class="mi${p.foto ? ' ph' : p.tipo === 'empanada' ? ' losa' : ''}" src="${foto(p)}" alt="">`;
+const mini = p => `<img class="mi${p.foto ? ' ph' : ''}" src="${foto(p)}" alt="">`;
 const quedan = p => p.limite == null ? 99 : Math.max(0, p.limite - (vendidas[p.id] || 0));
 const sePide = p => !p.off && quedan(p) > 0;
 
@@ -54,7 +54,7 @@ const MAS = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h
 const boton = (p, cls, t) => sePide(p) ? `<button class="${cls}" data-add="${esc(p.id)}" aria-label="Añadir ${esc(p.nombre)}">${t}</button>` : `<b class="agotado">${p.off ? 'No disponible' : 'Agotado'}</b>`;
 function carta() {
   $('[data-cards]').innerHTML = PLATOS.filter(p => filtro === 'todo' || p.tipo === filtro).map((p, i) => `
-    <article class="card" style="animation-delay:${i * .07}s"><div class="cf${p.tipo === 'empanada' ? ' losa' : ''}"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt=""></div>
+    <article class="card" style="animation-delay:${i * .07}s"><div class="cf"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt=""></div>
     <h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></article>`).join('');
 }
 $$('.tabs button').forEach(b => b.onclick = () => {
@@ -67,7 +67,7 @@ const vistas = () => { try { return JSON.parse(localStorage.getItem('novVistas')
 function pintaNov() {
   const l = nuevos(), v = vistas(), n = l.filter(p => !v.includes(p.id)).length, b = $('[data-nov] b'); let quien = ''; try { quien = localStorage.getItem('novNombre') || ''; } catch {}
   b.hidden = !n; b.textContent = n; $('[data-nov]').setAttribute('aria-label', n ? `Novedades, ${n} sin ver` : 'Novedades');
-  $('.nov-l').innerHTML = (quien ? `<p class="nov-h">Hola, ${esc(quien)}. Esto es lo nuevo:</p>` : '') + (l.map(p => `<article class="nv"><img class="${p.foto ? 'ph' : ''}${p.tipo === 'empanada' ? ' losa' : ''}" src="${foto(p)}" alt=""><div><h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></div></article>`).join('') || '<p>Todavía no hay productos nuevos. Cuando añadamos algo a la carta, te saldrá aquí.</p>');
+  $('.nov-l').innerHTML = (quien ? `<p class="nov-h">Hola, ${esc(quien)}. Esto es lo nuevo:</p>` : '') + (l.map(p => `<article class="nv"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt=""><div><h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></div></article>`).join('') || '<p>Todavía no hay productos nuevos. Cuando añadamos algo a la carta, te saldrá aquí.</p>');
 }
 $('[data-nov]').onclick = () => { try { localStorage.setItem('novVistas', JSON.stringify(nuevos().map(p => p.id))); } catch {} pintaNov(); nov.showModal(); };
 nov.onclick = e => { if (e.target === nov || e.target.closest('[data-nov-cierra],[data-add]')) setTimeout(() => nov.close()); };
