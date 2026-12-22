@@ -52,7 +52,7 @@ const MAS = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h
 const boton = (p, cls, t) => sePide(p) ? `<button class="${cls}" data-add="${esc(p.id)}" aria-label="Añadir ${esc(p.nombre)}">${t}</button>` : `<b class="agotado">${p.off ? 'No disponible' : 'Agotado'}</b>`;
 function carta() {
   $('[data-cards]').innerHTML = PLATOS.filter(p => filtro === 'todo' || p.tipo === filtro).map((p, i) => `
-    <article class="card" style="animation-delay:${i * .07}s"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt="">
+    <article class="card" style="animation-delay:${i * .07}s"><div class="cf"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt=""></div>
     <h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></article>`).join('');
 }
 $$('.tabs button').forEach(b => b.onclick = () => {
@@ -73,7 +73,7 @@ nov.onclick = e => { if (e.target === nov || e.target.closest('[data-nov-cierra]
 function salta() { const c = $('.cart-btn'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
 function vuela(p, b) {
   if (quieto) return salta();
-  const d = ($('.card>img,.nv>img', b.closest('.card,.nv') || b) || $('.dish img', b.closest('.slide') || b) || b).getBoundingClientRect(), c = $('.cart-btn').getBoundingClientRect();
+  const d = ($('.card img,.nv>img', b.closest('.card,.nv') || b) || $('.dish img', b.closest('.slide') || b) || b).getBoundingClientRect(), c = $('.cart-btn').getBoundingClientRect();
   const l = Math.min(170, Math.max(110, d.height)), x = d.left + d.width / 2 - l / 2, y = d.top + d.height / 2 - l / 2, dx = c.left + c.width / 2 - l / 2 - x, dy = c.top + c.height / 2 - l / 2 - y;
   const i = Object.assign(new Image(), { src: foto(p), alt: '', className: 'vuela' + (p.foto ? ' ph' : '') });
   i.style.cssText = `left:${x}px;top:${y}px;width:${l}px;height:${l}px`; document.body.append(i);
