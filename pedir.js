@@ -1,6 +1,6 @@
 /* ===== FINALIZAR PEDIDO: datos, forma de pago y confirmación ===== */
 /* El panel puede cambiar estos valores. El pago siempre es en persona. */
-const COBRO = { efectivo: true, bizum: true, transferencia: true, avisoWa: true, esDueno: () => false };
+const COBRO = { efectivo: true, bizum: true, transferencia: true };
 const PAGOS = {
   efectivo: { n: 'Efectivo', d: 'En mano, en persona', c: '#2c8237', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="8" y="3" width="36" height="20" rx="3" fill="#fff" opacity=".45"/><rect x="4" y="8" width="36" height="20" rx="3" fill="#fff"/><circle cx="22" cy="18" r="6" fill="#2c8237"/><text x="22" y="21.6" text-anchor="middle" font-size="10" font-weight="700" font-family="Barlow,sans-serif" fill="#fff">€</text><circle cx="10" cy="18" r="1.6" fill="#2c8237"/><circle cx="34" cy="18" r="1.6" fill="#2c8237"/></svg>' },
   bizum: { n: 'Bizum', d: 'Con el móvil, en persona', c: '#05b8c8', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><text x="24" y="21.5" text-anchor="middle" font-size="17" font-weight="800" font-style="italic" letter-spacing="-.6" font-family="Barlow,Arial,sans-serif" fill="#fff">bizum</text></svg>' },
@@ -36,7 +36,6 @@ function ve(n) {
 }
 /* tarjeta que sale al elegir la forma de pago */
 const COMO = { efectivo: 'en efectivo', bizum: 'con Bizum', transferencia: 'por transferencia' };
-const porWa = () => !!NEGOCIO.whatsapp && (COBRO.avisoWa || !enviaPedido);
 function armaPedido() {
   const f = datosF();
   return { c: codigo, t: Date.now(), estado: 'nuevo', items: enPedido().map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio })), total: Math.round(suma() * 100) / 100, nombre: f.nombre.slice(0, 60), tel: f.tel.slice(0, 20), modo: 'domicilio', dir: dirTexto(f).slice(0, 300), partes: { calle: f.calle, piso: f.piso, cp: f.cp, ciudad: f.ciudad, indica: f.indica }, nota: (f.nota || '').slice(0, 200), pago: f.pago, pagado: false };
@@ -57,7 +56,8 @@ window.abrePago = () => {
 window.refrescaPago = () => { if (!pg.open || paso === 3 || P_enviando) return; if (!enPedido().length || !abierto) { pg.close(); return toast(abierto ? 'Lo que habías elegido se ha agotado' : 'Los pedidos están cerrados ahora'); } formas(); resumen(); confirmar(); };
 let P_enviando = false;
 
-/* texto del WhatsApp: por bloques, con los títulos en negrita */
+/* solo si la web no puede guardar el pedido (copia sin panel): se manda por WhatsApp a mano.
+   texto por bloques, con los títulos en negrita */
 const limpiaWa = s => String(s ?? '').replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
 const mensaje = o => {
   const d = o.partes, linea = (t, v) => limpiaWa(v) && `• ${t}: ${limpiaWa(v)}`, bloque = (...l) => l.filter(Boolean).join('\n');
@@ -76,12 +76,10 @@ function comoPagar(o) {
   return `Pagas <b>${eur(o.total)}</b> ${COMO[o.pago]} en persona, al recibir el pedido.`;
 }
 function listo(o, guardado) {
-  /* sin número todavía: el dueño puede probar el botón y elegir el contacto */
-  const sinNum = !NEGOCIO.whatsapp && COBRO.avisoWa && COBRO.esDueno();
   $('.pg-fin', pg).innerHTML = `<svg class="pg-ok" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28"/><path pathLength="1" d="M18 31l8 8 16-18"/></svg>
     <h2 tabindex="-1">${guardado ? '¡Pedido recibido!' : 'Falta un paso'}</h2><p>${guardado ? `Gracias, ${esc(o.nombre)}. Te lo llevamos a casa.` : 'Pídelo por WhatsApp para que nos llegue.'}<br>Tu código es <b class="sel">${o.c}</b>.</p>
     ${listaP(o)}<div class="pg-como">${logoPago(o.pago)}<p>${comoPagar(o)}</p></div>
-    ${porWa() || sinNum ? `<a class="btn pg-wa" target="_blank" rel="noopener" href="${esc(enlaceWa(o))}">${WA}Pedir por WhatsApp</a><p class="pg-nota">${sinNum ? 'Falta tu número en Panel, Ajustes. Hasta entonces, WhatsApp te deja elegir a quién enviarlo.' : 'Se abre WhatsApp con tu pedido ya escrito. Solo tienes que darle a enviar.'}</p>` : ''}<button type="button" class="pg-link" data-pg-cierra>Volver a la web</button>`;
+    ${guardado ? '' : `<a class="btn pg-wa" target="_blank" rel="noopener" href="${esc(enlaceWa(o))}">${WA}Pedir por WhatsApp</a><p class="pg-nota">Se abre WhatsApp con tu pedido ya escrito. Solo tienes que darle a enviar.</p>`}<button type="button" class="pg-link" data-pg-cierra>Volver a la web</button>`;
   ve(3); $('.pg-fin h2', pg).focus({ preventScroll: true });
 }
 async function confirma() {

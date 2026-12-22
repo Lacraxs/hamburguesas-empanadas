@@ -25,7 +25,7 @@ const guarda = async (ruta, x) => { const r = db.doc(ruta); return (await r.get(
 const lee = s => s.exists ? s.data() : null;
 const corta = (t, n) => String(t ?? '').trim().slice(0, n);
 const esCorreo = t => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t || '');
-const waCliente = tel => { let n = String(tel || '').replace(/\D/g, ''); if (n.length === 9) n = '34' + n; return n.length > 9 ? n : ''; };
+
 
 /* ---------- pedidos ----------
    orders/<cliente> guarda { p: {codigo: pedido} }. null = borrado. */
@@ -74,7 +74,6 @@ function aplica() {
   PLATOS.splice(0, PLATOS.length, ...l.filter(p => !p.borrado).sort((a, b) => a.orden - b.orden));
   for (const k of ['whatsapp', 'horario']) if (cfg[k]) NEGOCIO[k] = cfg[k]; else NEGOCIO[k] = P.base[k];
   for (const k of Object.keys(PAGOS)) COBRO[k] = cfg.pagos?.[k] !== false;
-  Object.assign(COBRO, { avisoWa: cfg.wa !== false });
   abierto = cfg.abierto !== false;
   const h = JSON.stringify([PLATOS, vendidas]);
   if (h !== huella) { huella = h; pintaCarta(); llenaPlatos(fichas()); }
@@ -146,7 +145,7 @@ const V = {
     const campo = (id, t, v, x = '') => `<label class="pn-f">${t}<input id="${id}" value="${esc(v)}" ${x}></label>`;
     return cab('Ajustes', 'El local, los avisos, los pagos y los accesos.') + '<div class="pn-tres">'
       + caja('local', 'tienda', 'Datos del local', '', campo('aj-wa', 'WhatsApp', cfg.whatsapp || P.base.whatsapp, 'inputmode="tel" placeholder="600 000 000"') + campo('aj-hor', 'Horario', cfg.horario || '', 'placeholder="De martes a domingo, de 20:00 a 24:00" maxlength="140"'), '<button class="pn-b p" data-a="local">Guardar</button>')
-      + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Que suene en el panel<small>Suena y sale un mensaje cuando entra un pedido, con el panel abierto.</small>', 'aviso') + inter('aj-wsp', cfg.wa !== false, 'Que llegue el pedido al WhatsApp<small>Al terminar, el cliente tiene un botón que abre WhatsApp con el pedido ya escrito para tu número.</small>', 'wa') + (cfg.whatsapp || P.base.whatsapp ? '' : '<p class="pn-err">Falta poner el WhatsApp en Datos del local.</p>'))
+      + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Que suene en el panel<small>Suena y sale un mensaje cuando entra un pedido, con el panel abierto.</small>', 'aviso') + `<div class="pn-li"><span><b>WhatsApp automático</b><small>Al entrar un pedido, llegará a tu WhatsApp y al cliente su confirmación. Todavía no funciona: falta conectarlo con Meta.</small></span>${pill('Sin conectar', 'ama')}</div>`)
       + caja('cobros', 'tarjeta', 'Pago en persona', '', Object.entries(PAGOS).map(([k, p]) => `<label class="pn-sw pn-pago">${logoPago(k)}<span>${p.n}</span><input type="checkbox" id="pg-${k}" ${COBRO[k] ? 'checked' : ''} data-c="pago" data-v="${k}"><i></i></label>`).join('') + '<p class="pn-nota">Lo que actives es lo que puede elegir el cliente al pedir. Siempre paga en persona.</p>')
       + caja('pruebas', 'prueba', 'Pruebas', enPruebas() ? pill('Activo', 'azul') : '', ch(PLATOS.length && PLATOS.every(p => p.precio != null), 'Todos los platos con precio') + ch(cfg.whatsapp || P.base.whatsapp, 'WhatsApp del local') + ch(cfg.horario, 'Horario') + ch(abierto, 'Pedidos abiertos') + inter('aj-pru', enPruebas(), 'Mis pedidos de la web son de prueba<small>No cuentan en las ventas ni en los límites.</small>', 'pruebas'), `<button class="pn-b d" data-a="limpia" ${T ? '' : 'disabled'}>Borrar pruebas (${T})</button><button class="pn-b p" data-a="prueba">Pedido de prueba</button>`)
       + caja('permisos', 'clientes', 'Permisos del panel', pill(acceso.length + 1, 'azul'), `<div class="pn-li"><span><b>Propietario</b><small>Tu cuenta de Claude</small></span>${pill('Total', 'ama')}</div>${acceso.map(m => `<div class="pn-li"><span><b>Equipo</b><small>${esc(m)}</small></span><button class="pn-l" data-a="quitaacceso" data-id="${esc(m)}" data-seguro="1">Quitar</button></div>`).join('')}<form id="f-acceso">${campo('ac-mail', 'Añadir un Gmail', '', 'type="email" placeholder="correo@gmail.com" autocomplete="off"')}</form><p class="pn-nota">A ti te sale siempre. A los demás, solo si inician sesión con un correo de esta lista. En esta copia de Claude, además, tienes que pulsar Compartir y ponerlo como Editor.</p>`, '<button class="pn-b p" data-a="daacceso">Dar acceso</button>')
@@ -197,16 +196,12 @@ addEventListener('hashchange', ruta);
 const abre = h => { hoja.innerHTML = `<div class="pn-hc">${h}</div>`; if (!hoja.open) hoja.showModal(); hoja.scrollTop = 0; };
 const hcab = t => `<header><h2>${t}</h2><button data-a="cierra" aria-label="Cerrar">×</button></header>`;
 const err = t => { const e = $('.pn-err', hoja); if (e) e.textContent = t; };
-/* mensaje ya escrito para el cliente, según cómo esté el pedido */
-const textoCliente = o => o.estado === 'cancelado' ? `Hola ${o.nombre}, tu pedido con el número ${o.c} ha sido cancelado. Man.hu`
-  : o.estado === 'entregado' ? `Hola ${o.nombre}, gracias por tu pedido ${o.c}. ¡Que aproveche! Man.hu`
-  : [`Hola ${o.nombre}, tu pedido en *Man.hu* ha sido confirmado ✅\n📋 Número de pedido: ${o.c}`, `🍔 *TU PEDIDO*\n${o.items.map(i => `• ${i.q} × ${i.n} — ${eur(i.q * i.e)}`).join('\n')}\n💰 *TOTAL: ${eur(o.total)}*`, PAGOS[o.pago] && `💳 *PAGO*\n• ${PAGOS[o.pago].n} al recibir`, 'Te lo llevamos a casa. ¡Gracias por tu pedido!'].filter(Boolean).join('\n\n');
 function verPedido(c) {
-  const o = buscaP(c); if (!o) return hoja.close(); const w = waCliente(o.tel), s = enMarcha(o);
+  const o = buscaP(c); if (!o) return hoja.close(); const s = enMarcha(o);
   abre(hcab(esc(o.c)) + `<p class="pn-est">${pill(est(o), COL[o.estado])}${o.prueba ? pill('Prueba', 'gris') : ''}<span>${dia(o.t)}, ${hora(o.t)}</span></p>
     <ul class="pn-items">${o.items.map(i => `<li><span>${i.q | 0} x ${esc(i.n)}</span><b>${eur(i.q * i.e)}</b></li>`).join('')}<li class="t"><span>Total</span><b>${eur(o.total)}</b></li></ul>
     <dl><dt>Cliente</dt><dd>${esc(o.nombre)}</dd><dt>Teléfono</dt><dd>${esc(o.tel)}</dd>${o.email ? `<dt>Cuenta</dt><dd>${esc(o.email)}</dd>` : ''}${PAGOS[o.pago] ? `<dt>Pago</dt><dd class="pn-cobro">${logoPago(o.pago)}<span>${PAGOS[o.pago].n}<br>${pill(o.pagado ? 'Cobrado' : 'Sin cobrar', o.pagado ? 'ver' : 'ama')} <button class="pn-l" data-a="cobrado" data-id="${esc(o.c)}">${o.pagado ? 'Desmarcar' : 'Marcar cobrado'}</button></span></dd>` : ''}${o.partes ? filasHtml(filasDir(o.partes)) : `<dt>Dirección</dt><dd>${esc(o.dir)}</dd>`}${o.nota ? `<dt>Nota</dt><dd>${esc(o.nota)}</dd>` : ''}</dl><p class="pn-err" role="alert"></p>
-    <footer class="pn-ped">${w ? `<a class="pn-b wa" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(textoCliente(o))}">${WA}${s ? 'Confirmar al cliente' : 'WhatsApp al cliente'}</a>` : ''}${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="entregado">Pedido terminado</button>` : ''}<button class="pn-b d" data-a="pidecancelar" data-id="${esc(o.c)}">Cancelar pedido</button></footer>`);
+    <footer class="pn-ped">${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="entregado">Pedido terminado</button>` : ''}<button class="pn-b d" data-a="pidecancelar" data-id="${esc(o.c)}">Cancelar pedido</button></footer>`);
 }
 function verCancelar(c) {
   const o = buscaP(c); if (!o) return hoja.close();
@@ -300,7 +295,6 @@ box.addEventListener('change', async e => {
     if (c === 'dispo') await guarda('products/' + e.target.closest('.pn-plato').dataset.p, { off: !on });
     if (c === 'aviso') await cfgSet({ aviso: on });
     if (c === 'pruebas') await cfgSet({ pruebas: on });
-    if (c === 'wa') await cfgSet({ wa: on });
     if (c === 'pago') { if (!on && Object.keys(PAGOS).filter(k => COBRO[k]).length < 2) { e.target.checked = true; return toast('Deja al menos una forma de pago'); } await cfgSet({ pagos: { [e.target.dataset.v]: on } }); }
     if (c === 'aviso' && on) pita(); toast('Guardado');
   } catch { e.target.checked = !on; toast('No se ha podido guardar'); }
@@ -324,7 +318,6 @@ hoja.addEventListener('submit', async e => {
   catch { err('No se ha podido guardar. Prueba otra vez.'); b.disabled = false; b.textContent = 'Guardar'; }
 });
 
-COBRO.esDueno = () => admin;
 
 /* ---------- iniciar sesión (opcional) ---------- */
 const ct = Object.assign(document.createElement('dialog'), { className: 'cuenta' }); ct.setAttribute('aria-label', 'Tu cuenta'); document.body.append(ct);
