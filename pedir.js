@@ -38,12 +38,12 @@ function armaPedido() {
   const f = datosF();
   return { c: codigo, t: Date.now(), estado: 'nuevo', items: enPedido().map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio })), total: Math.round(suma() * 100) / 100, nombre: f.nombre.slice(0, 60), tel: f.tel.slice(0, 20), modo: 'domicilio', dir: dirTexto(f).slice(0, 300), nota: (f.nota || '').slice(0, 200), pago: f.pago, pagado: false };
 }
-const listaP = o => `<ul class="pg-lis">${o.items.map(i => `<li><span>${i.q} x ${esc(i.n)}</span><b>${eur(i.q * i.e)}</b></li>`).join('')}<li><b>Total</b><b>${eur(o.total)}</b></li></ul>`;
+const listaP = o => `<ul class="pg-lis">${o.items.map(i => { const p = PLATOS.find(p => p.id === i.id); return `<li>${p ? `<img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}">` : ''}<span><b>${i.q} x ${esc(i.n)}</b><small>${eur(i.e)} por unidad</small></span><b>${eur(i.q * i.e)}</b></li>`; }).join('')}<li><b>Total</b><b>${eur(o.total)}</b></li></ul>`;
 function confirmar() {
-  const caja = $('.pg-conf', form), si = paso === 2 && !!datosF().pago;
+  const caja = $('.pg-conf', form), si = paso === 2;
   caja.hidden = !si; $('[data-pg-sigue]', pg).textContent = paso === 1 ? 'Elegir forma de pago' : 'Continuar';
   if (!si) return; const o = armaPedido();
-  caja.innerHTML = `<h3>${CASA}Te lo llevamos a casa</h3><p>${esc(o.dir)}</p>${listaP(o)}<p>${comoPagar(o)}</p>`;
+  caja.innerHTML = `<h3>${CASA}Te lo llevamos a casa</h3><p>${esc(o.dir)}</p>${listaP(o)}${o.pago ? `<div class="pg-elige">${logoPago(o.pago)}<p>${comoPagar(o)}</p></div>` : '<p class="pg-nota">Elige arriba cómo quieres pagar.</p>'}`;
 }
 window.abrePago = () => {
   if (!enPedido().length || !abierto) return;
