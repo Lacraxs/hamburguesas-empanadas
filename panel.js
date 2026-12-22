@@ -83,7 +83,7 @@ function aplica() {
   PLATOS.splice(0, PLATOS.length, ...l.filter(p => !p.borrado).sort((a, b) => a.orden - b.orden));
   for (const k of ['whatsapp', 'horario']) if (cfg[k]) NEGOCIO[k] = cfg[k]; else NEGOCIO[k] = P.base[k];
   for (const k of Object.keys(PAGOS)) COBRO[k] = cfg.pagos?.[k] !== false;
-  Object.assign(COBRO, { telBizum: cfg.telBizum || '', iban: cfg.iban || '', titular: cfg.titular || '', avisoWa: cfg.wa !== false });
+  Object.assign(COBRO, { avisoWa: cfg.wa !== false });
   abierto = cfg.abierto !== false;
   const h = JSON.stringify([PLATOS, vendidas]);
   if (h !== huella) { huella = h; pintaCarta(); $$('[data-emps] .rv').forEach(e => e.classList.add('in')); llenaPlatos(fichas()); }
@@ -161,7 +161,7 @@ const V = {
     return cab('Ajustes', 'El local, los avisos, los pagos y los accesos.') + '<div class="pn-tres">'
       + caja('local', 'tienda', 'Datos del local', '', campo('aj-wa', 'WhatsApp', cfg.whatsapp || P.base.whatsapp, 'inputmode="tel" placeholder="600 000 000"') + campo('aj-hor', 'Horario', cfg.horario || '', 'placeholder="De martes a domingo, de 20:00 a 24:00" maxlength="140"'), '<button class="pn-b p" data-a="local">Guardar</button>')
       + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Que suene en el panel<small>Suena y sale un mensaje cuando entra un pedido o una reserva, con el panel abierto.</small>', 'aviso') + inter('aj-wsp', cfg.wa !== false, 'Que llegue el pedido al WhatsApp<small>Al terminar, el cliente tiene un botón con el pedido ya escrito y te lo envía al WhatsApp del local.</small>', 'wa') + (cfg.whatsapp || P.base.whatsapp ? '' : '<p class="pn-err">Falta poner el WhatsApp en Datos del local.</p>'))
-      + caja('cobros', 'tarjeta', 'Formas de pago', '', Object.entries(PAGOS).map(([k, p]) => `<label class="pn-sw pn-pago">${logoPago(k)}<span>${p.n}</span><input type="checkbox" id="pg-${k}" ${COBRO[k] ? 'checked' : ''} data-c="pago" data-v="${k}"><i></i></label>`).join('') + campo('aj-biz', 'Teléfono de Bizum', cfg.telBizum || '', 'inputmode="tel" placeholder="600 000 000"') + campo('aj-iban', 'IBAN para transferencias', cfg.iban || '', 'placeholder="ES00 0000 0000 0000 0000 0000" autocomplete="off"') + campo('aj-tit', 'Titular de la cuenta', cfg.titular || '', 'maxlength="80" autocomplete="off"') + '<p class="pn-nota">El cliente ve estos datos al terminar su pedido.</p>', '<button class="pn-b p" data-a="cobros">Guardar</button>')
+      + caja('cobros', 'tarjeta', 'Pago en persona', '', Object.entries(PAGOS).map(([k, p]) => `<label class="pn-sw pn-pago">${logoPago(k)}<span>${p.n}</span><input type="checkbox" id="pg-${k}" ${COBRO[k] ? 'checked' : ''} data-c="pago" data-v="${k}"><i></i></label>`).join('') + '<p class="pn-nota">Lo que actives es lo que puede elegir el cliente al pedir. Siempre paga en persona.</p>')
       + caja('pruebas', 'prueba', 'Pruebas', enPruebas() ? pill('Activo', 'azul') : '', ch(PLATOS.length && PLATOS.every(p => p.precio != null), 'Todos los platos con precio') + ch(cfg.whatsapp || P.base.whatsapp, 'WhatsApp del local') + ch(cfg.horario, 'Horario') + ch(abierto, 'Pedidos abiertos') + inter('aj-pru', enPruebas(), 'Mis pedidos de la web son de prueba<small>No cuentan en las ventas ni en los límites.</small>', 'pruebas'), `<button class="pn-b d" data-a="limpia" ${T ? '' : 'disabled'}>Borrar pruebas (${T})</button><button class="pn-b p" data-a="prueba">Pedido de prueba</button>`)
       + caja('permisos', 'clientes', 'Permisos del panel', pill(acceso.length + 1, 'azul'), `<div class="pn-li"><span><b>Propietario</b><small>Tu cuenta de Claude</small></span>${pill('Total', 'ama')}</div>${acceso.map(m => `<div class="pn-li"><span><b>Equipo</b><small>${esc(m)}</small></span><button class="pn-l" data-a="quitaacceso" data-id="${esc(m)}" data-seguro="1">Quitar</button></div>`).join('')}<form id="f-acceso">${campo('ac-mail', 'Añadir un Gmail', '', 'type="email" placeholder="correo@gmail.com" autocomplete="off"')}</form><p class="pn-nota">Cuando inicie sesión en la web con ese correo le sale el botón Panel. En esta copia de Claude, además, tienes que pulsar Compartir y ponerlo como Editor.</p>`, '<button class="pn-b p" data-a="daacceso">Dar acceso</button>')
       + caja('seguridad', 'escudo', 'Seguridad', clave ? pill('Protegido', 'ver') : pill('Sin contraseña', 'ama'), `<p class="pn-nota">Contraseña del panel, aparte de la de tu cuenta. Se pide cada vez que se abre la web.</p><form id="f-clave" onsubmit="return false">${clave ? campo('pw0', 'Contraseña actual', '', 'type="password" autocomplete="current-password"') : ''}${campo('pw1', 'Nueva contraseña', '', 'type="password" autocomplete="new-password"')}${campo('pw2', 'Repítela', '', 'type="password" autocomplete="new-password"')}</form><p class="pn-err" id="pw-err" role="alert"></p>`, `${clave ? '<button class="pn-b" data-a="quitaclave">Quitarla</button>' : ''}<button class="pn-b p" data-a="clave">${clave ? 'Cambiar contraseña' : 'Poner contraseña'}</button>`) + '</div>';
@@ -236,7 +236,6 @@ async function encoge(file) {
   const png = file.type !== 'image/jpeg'; return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(), png ? 'image/webp' : 'image/jpeg', .86));
 }
 /* ---------- acciones ---------- */
-const ibanBien = i => /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(i) && (i.slice(0, 2) !== 'ES' || i.length === 24) && [...(i.slice(4) + i.slice(0, 4))].map(c => parseInt(c, 36)).join('').match(/.{1,7}/g).reduce((r, x) => +(String(r) + x) % 97, 0) === 1;
 /* la lista de correos solo la ve quien puede editar; la web usa una huella de cada uno */
 async function guardaAcceso(l) { await db.doc('config/acceso').set({ h: await Promise.all(l.map(m => cifra(m, 'manhu'))) }); await db.doc('private/acceso').set({ l }); }
 const cfgSet = x => guarda('config/site', x);
@@ -266,11 +265,6 @@ const A = {
   local: async () => {
     let w = $('#aj-wa').value.replace(/\D/g, ''); if (w.length === 9) w = '34' + w; if (w && (w.length < 10 || w.length > 15)) return toast('Revisa el número de WhatsApp');
     await cfgSet({ whatsapp: w, horario: corta($('#aj-hor').value, 140) }); limpio(); toast('Guardado');
-  },
-  cobros: async () => {
-    const iban = $('#aj-iban').value.replace(/\s/g, '').toUpperCase(); if (iban && !ibanBien(iban)) return toast('Revisa el IBAN, hay algún número mal');
-    const b = $('#aj-biz').value.trim(); if (b && !/^[0-9+ ]{9,16}$/.test(b)) return toast('Revisa el teléfono de Bizum');
-    await cfgSet({ telBizum: b, iban: iban.replace(/(.{4})(?=.)/g, '$1 '), titular: corta($('#aj-tit').value, 80) }); limpio(); toast('Guardado');
   },
   daacceso: async () => { const m = $('#ac-mail').value.trim().toLowerCase(); if (!esCorreo(m)) return toast('Escribe un correo válido'); if (acceso.includes(m)) return toast('Ese correo ya tiene acceso'); await guardaAcceso([...acceso, m]); limpio(); toast('Acceso añadido'); },
   quitaacceso: async d => { await guardaAcceso(acceso.filter(m => m !== d.id)); toast('Acceso quitado'); },

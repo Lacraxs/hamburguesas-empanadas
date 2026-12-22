@@ -1,10 +1,10 @@
 /* ===== FINALIZAR PEDIDO: datos, forma de pago y confirmación ===== */
-/* El panel puede cambiar estos valores. El pago siempre es en persona o por fuera de la web. */
-const COBRO = { efectivo: true, bizum: true, transferencia: true, telBizum: '', iban: '', titular: '', avisoWa: true };
+/* El panel puede cambiar estos valores. El pago siempre es en persona. */
+const COBRO = { efectivo: true, bizum: true, transferencia: true, avisoWa: true };
 const PAGOS = {
-  efectivo: { n: 'Efectivo', d: 'Pagas en mano', c: '#2c8237', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="8" y="3" width="36" height="20" rx="3" fill="#fff" opacity=".45"/><rect x="4" y="8" width="36" height="20" rx="3" fill="#fff"/><circle cx="22" cy="18" r="6" fill="#2c8237"/><text x="22" y="21.6" text-anchor="middle" font-size="10" font-weight="700" font-family="Barlow,sans-serif" fill="#fff">€</text><circle cx="10" cy="18" r="1.6" fill="#2c8237"/><circle cx="34" cy="18" r="1.6" fill="#2c8237"/></svg>' },
-  bizum: { n: 'Bizum', d: 'Desde el móvil, al momento', c: '#05b8c8', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><text x="24" y="21.5" text-anchor="middle" font-size="17" font-weight="800" font-style="italic" letter-spacing="-.6" font-family="Barlow,Arial,sans-serif" fill="#fff">bizum</text></svg>' },
-  transferencia: { n: 'Transferencia', d: 'A la cuenta del local', c: '#1f4fa3', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><path fill="#fff" d="M24 2 9 10v3h30v-3zM12 15h4v9h-4zM22 15h4v9h-4zM32 15h4v9h-4zM9 26h30v4H9z"/></svg>' },
+  efectivo: { n: 'Efectivo', d: 'En mano, en persona', c: '#2c8237', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="8" y="3" width="36" height="20" rx="3" fill="#fff" opacity=".45"/><rect x="4" y="8" width="36" height="20" rx="3" fill="#fff"/><circle cx="22" cy="18" r="6" fill="#2c8237"/><text x="22" y="21.6" text-anchor="middle" font-size="10" font-weight="700" font-family="Barlow,sans-serif" fill="#fff">€</text><circle cx="10" cy="18" r="1.6" fill="#2c8237"/><circle cx="34" cy="18" r="1.6" fill="#2c8237"/></svg>' },
+  bizum: { n: 'Bizum', d: 'Con el móvil, en persona', c: '#05b8c8', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><text x="24" y="21.5" text-anchor="middle" font-size="17" font-weight="800" font-style="italic" letter-spacing="-.6" font-family="Barlow,Arial,sans-serif" fill="#fff">bizum</text></svg>' },
+  transferencia: { n: 'Transferencia', d: 'Desde tu banco, en persona', c: '#1f4fa3', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><path fill="#fff" d="M24 2 9 10v3h30v-3zM12 15h4v9h-4zM22 15h4v9h-4zM32 15h4v9h-4zM9 26h30v4H9z"/></svg>' },
 };
 const logoPago = k => PAGOS[k] ? `<span class="pg-logo" style="--c:${PAGOS[k].c}">${PAGOS[k].i}</span>` : '';
 const dirTexto = f => `${f.calle}${f.piso ? ', ' + f.piso : ''}, ${f.cp} ${f.ciudad}${f.indica ? ` (${f.indica})` : ''}`;
@@ -39,11 +39,9 @@ window.abrePago = () => {
 window.refrescaPago = () => { if (!pg.open || paso === 3 || P_enviando) return; if (!enPedido().length || !abierto) { pg.close(); return toast(abierto ? 'Lo que habías elegido se ha agotado' : 'Los pedidos están cerrados ahora'); } formas(); resumen(); $('[data-pg-sigue]', pg).textContent = paso === 1 ? 'Elegir forma de pago' : `Confirmar pedido · ${eur(suma())}`; };
 let P_enviando = false;
 
-const mensaje = (o, prueba) => `${prueba ? '[PRUEBA] ' : ''}Pedido ${o.c} en Man.hu\n\n${o.items.map(i => `${i.q} x ${i.n}`).join('\n')}\nTotal: ${eur(o.total)}\n\nNombre: ${o.nombre}\nTeléfono: ${o.tel}\n${o.modo === 'domicilio' ? 'A domicilio: ' + o.dir : 'Lo recojo en el local'}\nPago: ${PAGOS[o.pago].n}${o.nota ? '\nNota: ' + o.nota : ''}`;
+const mensaje = (o, prueba) => `${prueba ? '[PRUEBA] ' : ''}Pedido ${o.c} en Man.hu\n\n${o.items.map(i => `${i.q} x ${i.n}`).join('\n')}\nTotal: ${eur(o.total)}\n\nNombre: ${o.nombre}\nTeléfono: ${o.tel}\n${o.modo === 'domicilio' ? 'A domicilio: ' + o.dir : 'Lo recojo en el local'}\nPago en persona: ${PAGOS[o.pago].n}${o.nota ? '\nNota: ' + o.nota : ''}`;
 function comoPagar(o) {
-  if (o.pago === 'bizum') return COBRO.telBizum ? `Haz un Bizum de <b>${eur(o.total)}</b> al <b class="sel">${esc(COBRO.telBizum).replace(/ /g, '&nbsp;')}</b> y pon <b class="sel">${o.c}</b> en el concepto. También puedes hacerlo al ${o.modo === 'domicilio' ? 'recibirlo' : 'recogerlo'}.` : `Pagas <b>${eur(o.total)}</b> con Bizum al ${o.modo === 'domicilio' ? 'recibir' : 'recoger'} el pedido.`;
-  if (o.pago === 'transferencia') return COBRO.iban ? `Haz una transferencia de <b>${eur(o.total)}</b> a <b class="sel">${esc(COBRO.iban)}</b>${COBRO.titular ? `, a nombre de <b>${esc(COBRO.titular)}</b>` : ''}. En el concepto pon <b class="sel">${o.c}</b>.` : `Pagas <b>${eur(o.total)}</b> por transferencia. El local te dará el número de cuenta.`;
-  return `Pagas <b>${eur(o.total)}</b> en efectivo al ${o.modo === 'domicilio' ? 'recibir' : 'recoger'} el pedido.`;
+  return `Pagas <b>${eur(o.total)}</b> ${{ efectivo: 'en efectivo', bizum: 'con Bizum', transferencia: 'por transferencia' }[o.pago]} en persona, al ${o.modo === 'domicilio' ? 'recibir' : 'recoger'} el pedido.`;
 }
 function listo(o, guardado) {
   const wa = NEGOCIO.whatsapp && (COBRO.avisoWa || !guardado) ? `https://wa.me/${NEGOCIO.whatsapp}?text=${encodeURIComponent(mensaje(o, o.prueba))}` : '';
