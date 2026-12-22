@@ -50,7 +50,8 @@ function confirmar() {
 window.abrePago = () => {
   if (!enPedido().length || !abierto) return;
   if (enPedido().some(p => p.precio == null)) return $('.cart-f .msg').textContent = 'Hay platos sin precio. Quítalos para poder pedir.';
-  codigo = 'MH-' + [...crypto.getRandomValues(new Uint8Array(5))].map(b => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join('');
+  /* si un envío falló se repite con el mismo código, para que no entre dos veces */
+  codigo ||= 'MH-' + [...crypto.getRandomValues(new Uint8Array(5))].map(b => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join('');
   formas(); resumen(); ve(1); dlg.close(); pg.showModal();
 };
 window.refrescaPago = () => { if (!pg.open || paso === 3 || P_enviando) return; if (!enPedido().length || !abierto) { pg.close(); return toast(abierto ? 'Lo que habías elegido se ha agotado' : 'Los pedidos están cerrados ahora'); } formas(); resumen(); confirmar(); };
@@ -86,9 +87,9 @@ async function confirma() {
   let o = armaPedido(); const b = $('[data-pg-sigue]', pg), guardado = !!enviaPedido;
   P_enviando = b.disabled = true; b.textContent = 'Enviando...';
   try {
-    if (guardado) o = await enviaPedido(o);
-    pedido = {}; pintaPedido(); $('[name=nota]', form).value = ''; $('[name=pago]:checked', form).checked = false; listo(o, guardado);
-  } catch { ve(2); err('No se ha podido enviar el pedido. Prueba otra vez.'); }
+    if (guardado) o = await Promise.race([enviaPedido(o), new Promise((_, no) => setTimeout(no, 25000))]);
+    codigo = ''; pedido = {}; pintaPedido(); $('[name=nota]', form).value = ''; $('[name=pago]:checked', form).checked = false; listo(o, guardado);
+  } catch { ve(2); err('No se ha podido enviar el pedido. Revisa tu conexión y prueba otra vez.'); }
   P_enviando = b.disabled = false;
 }
 form.onsubmit = e => {
@@ -99,6 +100,7 @@ form.onsubmit = e => {
   }
   const mal = $$('[data-paso-n="1"] input', form).find(i => !i.disabled && !i.checkValidity()); if (mal) return mal.reportValidity();
   if ($$('[data-paso-n="1"] [required]', form).some(i => !i.disabled && !i.value.trim())) return err('Rellena los datos que faltan.');
+  const tf = datosF().tel.replace(/\D/g, '').length; if (tf < 9 || tf > 15) { $('#p-tel').focus(); return err('Revisa el teléfono: tiene que tener 9 cifras.'); }
   ve(2);
 };
 form.onchange = e => { if (e.target.name === 'pago') { err(''); confirmar(); $('.pg-conf', form).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };

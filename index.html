@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#121317">
 <title>Man.hu | Hamburguesas y empanadas</title>
 <meta name="claude:search" content="Web de un restaurante de hamburguesas y empanadas: portada con fotos, carta con pedido a domicilio. Al pedir se rellenan los datos de entrega y se elige efectivo, Bizum o transferencia. Incluye un panel para el dueño con pedidos, carta, clientes y ajustes. Diseño oscuro con acentos rojos y amarillos.">
 <meta name="description" content="Hamburguesa con nueve ingredientes y patatas fritas incluidas, y empanadas de pollo, carne, y jamón y queso.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&family=Yellowtail&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="panel.css">
 </head>
@@ -39,7 +40,7 @@
     v = Math.max(v, Math.min(t / dura, ok ? 1 : .9)); i.style.transform = `scaleX(${v})`;
     if (v < 1) return;
     clearInterval(paso);
-    setTimeout(() => { c.classList.add('fuera'); setTimeout(() => h.classList.remove('cargando'), calma ? 0 : 380); setTimeout(() => { arriba(); clearInterval(fijo); c.remove(); }, calma ? 60 : 1000); }, 180);
+    setTimeout(() => { c.classList.add('fuera'); setTimeout(() => { h.classList.remove('cargando'); dispatchEvent(new Event('cargada')); }, calma ? 0 : 380); setTimeout(() => { arriba(); clearInterval(fijo); c.remove(); }, calma ? 60 : 1000); }, 180);
   }, 40);
 })();
 </script>
@@ -73,14 +74,14 @@
       <p class="txt a3">Carne, pollo a la plancha, chuleta, huevo, chorizo, bacon, ensalada rayada, maíz y patatas pajitas. Todo en una.</p>
       <button class="btn red a4" data-add="hamburguesa">Pedir ahora</button>
     </div>
-    <div class="dish"><img src="img/menu.png" alt="Patatas fritas y hamburguesa con carne, chuleta, pollo a la plancha, chorizo, bacon, huevo, ensalada rayada, maíz y patatas pajitas"></div>
+    <div class="dish"><img src="img/menu.webp" alt="Patatas fritas y hamburguesa con carne, chuleta, pollo a la plancha, chorizo, bacon, huevo, ensalada rayada, maíz y patatas pajitas"></div>
     <div class="floats" aria-hidden="true">
-      <i style="--x:4%;--y:20%;--w:92px;--d:.95s;--p:26" class="blur"><img src="img/i-perejil.png" alt=""></i>
-      <i style="--x:3%;--y:74%;--w:84px;--d:1.1s;--p:16"><img src="img/i-chorizo.png" alt=""></i>
-      <i style="--x:40%;--y:76%;--w:110px;--d:1.25s;--p:12"><img src="img/i-bacon.png" alt=""></i>
-      <i style="--x:93%;--y:44%;--w:74px;--d:1.35s;--p:30" class="blur"><img src="img/i-perejil.png" alt=""></i>
-      <i style="--x:90%;--y:73%;--w:34px;--d:1.45s;--p:20"><img src="img/i-grano.png" alt=""></i>
-      <i style="--x:46%;--y:22%;--w:30px;--d:1.5s;--p:34"><img src="img/i-grano.png" alt=""></i>
+      <i style="--x:4%;--y:20%;--w:92px;--d:.95s;--p:26" class="blur"><img src="img/i-perejil.webp" alt=""></i>
+      <i style="--x:3%;--y:74%;--w:84px;--d:1.1s;--p:16"><img src="img/i-chorizo.webp" alt=""></i>
+      <i style="--x:40%;--y:76%;--w:110px;--d:1.25s;--p:12"><img src="img/i-bacon.webp" alt=""></i>
+      <i style="--x:93%;--y:44%;--w:74px;--d:1.35s;--p:30" class="blur"><img src="img/i-perejil.webp" alt=""></i>
+      <i style="--x:90%;--y:73%;--w:34px;--d:1.45s;--p:20"><img src="img/i-grano.webp" alt=""></i>
+      <i style="--x:46%;--y:22%;--w:30px;--d:1.5s;--p:34"><img src="img/i-grano.webp" alt=""></i>
     </div>
   </article>
 
@@ -92,13 +93,13 @@
       <p class="txt a3">De pollo, de carne, y de jamón y queso. Elige la tuya o llévate las tres.</p>
       <a class="btn red a4" href="#carta" data-ver="empanada">Ver sabores</a>
     </div>
-    <div class="dish wide"><img src="img/empanadas.png" alt="Cuatro empanadas doradas"></div>
+    <div class="dish wide"><img src="img/empanadas.webp" alt="Cuatro empanadas doradas"></div>
     <div class="floats" aria-hidden="true">
-      <i style="--x:5%;--y:18%;--w:88px;--d:.95s;--p:26" class="blur"><img src="img/i-perejil.png" alt=""></i>
-      <i style="--x:4%;--y:58%;--w:66px;--d:1.1s;--p:14"><img src="img/i-perejil.png" alt=""></i>
-      <i style="--x:11%;--y:76%;--w:36px;--d:1.2s;--p:22"><img src="img/i-grano.png" alt=""></i>
-      <i style="--x:47%;--y:80%;--w:30px;--d:1.3s;--p:12"><img src="img/i-grano.png" alt=""></i>
-      <i style="--x:93%;--y:34%;--w:40px;--d:1.4s;--p:30" class="blur"><img src="img/i-grano.png" alt=""></i>
+      <i style="--x:5%;--y:18%;--w:88px;--d:.95s;--p:26" class="blur"><img src="img/i-perejil.webp" alt=""></i>
+      <i style="--x:4%;--y:58%;--w:66px;--d:1.1s;--p:14"><img src="img/i-perejil.webp" alt=""></i>
+      <i style="--x:11%;--y:76%;--w:36px;--d:1.2s;--p:22"><img src="img/i-grano.webp" alt=""></i>
+      <i style="--x:47%;--y:80%;--w:30px;--d:1.3s;--p:12"><img src="img/i-grano.webp" alt=""></i>
+      <i style="--x:93%;--y:34%;--w:40px;--d:1.4s;--p:30" class="blur"><img src="img/i-grano.webp" alt=""></i>
     </div>
   </article>
   <div class="dots" role="group" aria-label="Elegir destacado"></div>
@@ -106,8 +107,8 @@
 
 <!-- 2. PROMOS -->
 <section class="promos wrap">
-  <a class="promo p1 rv" href="#carta" data-ver="empanada"><div><h3>Empanadas<br>doradas</h3><p><span data-precio="empanada">4 € cada una</span></p><span class="btn white">Elegir sabor</span></div><img src="img/empanadas.png" alt=""></a>
-  <a class="promo p2 rv" href="#hamburguesa" style="--dl:.15s"><div><h3>Hamburguesa<br>completa</h3><p>Con patatas, <span data-precio="menu">12 €</span></p><span class="btn white">Verla</span></div><img src="img/hamburguesa.png" alt=""></a>
+  <a class="promo p1 rv" href="#carta" data-ver="empanada"><div><h3>Empanadas<br>doradas</h3><p><span data-precio="empanada">4 € cada una</span></p><span class="btn white">Elegir sabor</span></div><img loading="lazy" decoding="async" width="760" height="760" src="img/empanadas.webp" alt=""></a>
+  <a class="promo p2 rv" href="#hamburguesa" style="--dl:.15s"><div><h3>Hamburguesa<br>completa</h3><p>Con patatas, <span data-precio="menu">12 €</span></p><span class="btn white">Verla</span></div><img loading="lazy" decoding="async" width="665" height="860" src="img/hamburguesa.webp" alt=""></a>
   <a class="btn green rv" href="#carta">Ver toda la carta</a>
 </section>
 
@@ -119,7 +120,7 @@
       <p>Tres carnes, huevo, chorizo y bacon. Encima, repollo y zanahoria rayados, maíz y un buen puñado de patatas pajitas. Con patatas fritas incluidas, por <span data-precio="menu">12 €</span>.</p>
       <button class="btn green" data-add="hamburguesa">Añadir al pedido</button>
     </div>
-    <div class="month-i"><img src="img/mascota.jpg" alt="Dibujo de una hamburguesa que camina con una empanada en la mano"></div>
+    <div class="month-i"><img loading="lazy" decoding="async" width="1080" height="1080" src="img/mascota.webp" alt="Dibujo de una hamburguesa que camina con una empanada en la mano"></div>
   </div>
 </section>
 
@@ -135,7 +136,7 @@
 <!-- 8. REPARTO -->
 <section class="ship">
   <div class="wrap ship-g">
-    <div class="ride"><span class="bub">¡Ya voy!</span><img src="img/moto.png" alt="Repartidor en una moto roja con una caja de Man.hu"><div class="road"></div></div>
+    <div class="ride"><span class="bub">¡Ya voy!</span><img loading="lazy" decoding="async" width="760" height="760" src="img/moto.webp" alt="Repartidor en una moto roja con una caja de Man.hu"><div class="road"></div></div>
     <div class="rv">
       <h2>¡Tu <em>hamburguesa</em><br>va de camino!</h2>
       <p>Haz tu pedido desde la carta, envíanoslo y nosotros nos ponemos con ello.</p>
@@ -158,7 +159,7 @@
 <!-- 12. NOVEDADES -->
 <section class="join">
   <div class="mq" aria-hidden="true"><span>Hamburguesa y patatas · Empanadas · Hamburguesa y patatas · Empanadas · </span></div>
-  <img class="jl" src="img/hamburguesa.png" alt=""><img class="jr" src="img/empanadas.png" alt="">
+  <img loading="lazy" decoding="async" width="665" height="860" class="jl" src="img/hamburguesa.webp" alt=""><img loading="lazy" decoding="async" width="760" height="760" class="jr" src="img/empanadas.webp" alt="">
   <div class="rv">
     <h2>Apúntate a las novedades</h2>
     <p>Escribe tu nombre y lo nuevo te saldrá arriba, en la campana.</p>
@@ -172,7 +173,7 @@
     <div><a class="logo" href="#inicio" data-logo></a><p class="tel" data-tel></p></div>
     <div><h3>Carta</h3><a href="#hamburguesa">Menú hamburguesa</a><a href="#carta" data-ver="empanada">Empanadas</a></div>
     <div><h3>La web</h3><a href="#inicio">Inicio</a><a href="#carta">Carta</a></div>
-    <div><h3>Horario</h3><p data-hours></p></div>
+    <div hidden><h3>Horario</h3><p data-hours></p></div>
   </div>
 </footer>
 
@@ -201,7 +202,7 @@
           <h2>Tus datos</h2>
           <div class="pg-campos">
             <label>Nombre y apellidos<input id="p-nombre" name="nombre" required maxlength="60" autocomplete="name"></label>
-            <label>Teléfono<input id="p-tel" name="tel" type="tel" required pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"></label>
+            <label>Teléfono<input id="p-tel" name="tel" type="tel" required pattern="[0-9+ .\(\)\-]{9,20}" title="Un teléfono de 9 cifras" autocomplete="tel"></label>
           </div>
           <div class="pg-campos pg-dir">
             <label class="todo">Calle y número<input id="p-calle" name="calle" required maxlength="110" autocomplete="address-line1"></label>
@@ -223,7 +224,7 @@
       <p class="pg-err" role="alert"></p>
       <footer class="pg-pie"><button type="button" class="pg-link" data-pg-atras>Volver al carrito</button><button class="btn red" data-pg-sigue>Elegir forma de pago</button></footer>
     </div>
-    <aside class="pg-der"><img src="img/logo.png" alt="" width="1000" height="373"><div class="pg-res"></div></aside>
+    <aside class="pg-der"><img src="img/logo-carga.webp" alt="" width="1000" height="373"><div class="pg-res"></div></aside>
   </form>
 </dialog>
 

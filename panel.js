@@ -84,7 +84,10 @@ P.base = { ...NEGOCIO };
 
 /* ---------- aviso de pedido nuevo ---------- */
 let ac;
-function pita() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); [[880, 0], [1320, .18]].forEach(([f, d]) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.2, ac.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d + .35); o.connect(g).connect(ac.destination); o.start(ac.currentTime + d); o.stop(ac.currentTime + d + .4); }); } catch {} }
+/* el móvil solo deja sonar después de tocar la pantalla: se prepara con el primer toque en el panel */
+const sonido = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume?.(); };
+box.addEventListener('click', () => { try { sonido(); } catch {} });
+function pita() { try { sonido(); [[880, 0], [1320, .18]].forEach(([f, d]) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.2, ac.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d + .35); o.connect(g).connect(ac.destination); o.start(ac.currentTime + d); o.stop(ac.currentTime + d + .4); }); } catch {} }
 function mira() {
   const t = pedidos(), ids = new Set(t.map(x => x.c));
   if (vistos && cfg.aviso !== false) { const n = t.find(x => !vistos.has(x.c)); if (n && visible()) { pita(); toast(`Pedido nuevo: ${n.c}, ${eur(n.total)}`); } }
@@ -169,14 +172,14 @@ function lista() {
 
 /* ---------- pintar ---------- */
 function marco() {
-  box.innerHTML = `<aside><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><nav aria-label="Panel">${TABS.map(([k, t]) => `<button data-a="tab" data-id="${k}">${ic(k)}<span>${t}</span></button>`).join('')}</nav><a href="#inicio" class="pn-salir">${ic('salir')}<span>Cerrar panel</span></a></aside><main id="pn-main"></main>`;
+  box.innerHTML = `<aside><img src="img/logo-carga.webp" alt="Man.hu" width="1000" height="373"><nav aria-label="Panel">${TABS.map(([k, t]) => `<button data-a="tab" data-id="${k}">${ic(k)}<span>${t}</span></button>`).join('')}</nav><a href="#inicio" class="pn-salir">${ic('salir')}<span>Cerrar panel</span></a></aside><main id="pn-main"></main>`;
 }
 function pinta() {
   P.viejo = false;
   if (!entra()) { if (hoja.open) hoja.close(); box.innerHTML = `<div class="pn-puerta"><h1>Panel privado</h1><p>${db === undefined ? 'Cargando...' : permitido ? 'Tu correo está autorizado. Falta que el dueño comparta esta web contigo en Claude como Editor.' : sesion ? 'Este correo no tiene permiso para entrar.' : 'Inicia sesión con un correo que tenga permiso.'}</p>${yo && !sesion ? '<button class="pn-b p" data-a-cuenta="entra">Iniciar sesión</button>' : ''}<a class="pn-b" href="#inicio">Volver a la web</a></div>`; return; }
   if (!claveLista) { box.innerHTML = '<div class="pn-puerta"><p>Cargando...</p></div>'; return; }
   if (cerrado()) {
-    if (!$('#pw-in')) box.innerHTML = `<form class="pn-puerta" id="pn-entra"><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><h1>Panel privado</h1><label class="pn-f">Contraseña del panel<input id="pw-in" type="password" autocomplete="current-password" required></label><p class="pn-err" role="alert"></p><button class="pn-b p">Entrar</button>${dueno ? '<button type="button" class="pn-l" data-a="olvido">He olvidado la contraseña</button>' : ''}<a class="pn-l" href="#inicio">Volver a la web</a></form>`;
+    if (!$('#pw-in')) box.innerHTML = `<form class="pn-puerta" id="pn-entra"><img src="img/logo-carga.webp" alt="Man.hu" width="1000" height="373"><h1>Panel privado</h1><label class="pn-f">Contraseña del panel<input id="pw-in" type="password" autocomplete="current-password" required></label><p class="pn-err" role="alert"></p><button class="pn-b p">Entrar</button>${dueno ? '<button type="button" class="pn-l" data-a="olvido">He olvidado la contraseña</button>' : ''}<a class="pn-l" href="#inicio">Volver a la web</a></form>`;
     return;
   }
   if (!$('#pn-main')) marco();
@@ -337,13 +340,13 @@ function pintaSesion() {
 }
 const ponSesion = m => { sesion = m; try { m ? localStorage.setItem('mh-sesion', m) : localStorage.removeItem('mh-sesion'); } catch {} pintaSesion(); };
 function verCuenta(modo) {
-  const top = '<div class="ct-top"><img src="img/logo.png" alt="Man.hu" width="1000" height="373"><button data-ct="cierra" aria-label="Cerrar">×</button></div>';
+  const top = '<div class="ct-top"><img src="img/logo-carga.webp" alt="Man.hu" width="1000" height="373"><button data-ct="cierra" aria-label="Cerrar">×</button></div>';
   if (sesion) {
     const L = Object.entries(datos[yo]?.p || {}).filter(([, o]) => o?.t).map(([c, o]) => ({ ...o, c })).sort((a, b) => b.t - a.t).slice(0, 8);
     ct.innerHTML = top + `<div class="ct-c"><h2>Hola, ${esc(cuentaD.nombre)}</h2><p>${esc(sesion)}</p><div><h3>Mis pedidos</h3>${L.map(o => `<div class="ct-p"><span>${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}<small>${esc(o.c)} · ${dia(o.t)} · ${eur(o.total)}</small></span><span>${est(o)}</span></div>`).join('') || '<p>Aquí verás tus pedidos y por dónde van.</p>'}</div>${puede() ? '<a class="btn yellow" href="#panel" data-ct="cierra">Ir al panel</a>' : ''}<button class="pg-link" data-ct="sal">Cerrar sesión</button></div>`;
   } else {
     const nueva = modo !== 'entra', c = (id, t, x) => `<label>${t}<input id="${id}" required ${x}></label>`;
-    ct.innerHTML = top + `<div class="ct-t" role="tablist"><button type="button" role="tab" aria-selected="${nueva}" data-ct="crea">Crear cuenta</button><button type="button" role="tab" aria-selected="${!nueva}" data-ct="entra">Iniciar sesión</button></div><form class="ct-c" data-nueva="${nueva ? 1 : ''}"><h2>${nueva ? 'Crea tu cuenta' : 'Inicia sesión'}</h2><p>${nueva ? 'No hace falta para pedir. Sirve para guardar tus datos y ver tus pedidos.' : 'Entra para ver tus pedidos y no volver a escribir tus datos.'}</p>${nueva ? c('ct-nombre', 'Nombre', 'maxlength="60" autocomplete="name"') + c('ct-tel', 'Teléfono', 'type="tel" pattern="[0-9+ ]{9,16}" title="Un teléfono de 9 cifras" autocomplete="tel"') : ''}${c('ct-mail', 'Gmail o correo', 'type="email" maxlength="120" autocomplete="username"')}${c('ct-pw', 'Contraseña', `type="password" minlength="6" maxlength="80" autocomplete="${nueva ? 'new-password' : 'current-password'}"`)}<p class="err" role="alert"></p><button class="btn red">${nueva ? 'Crear cuenta' : 'Entrar'}</button><button type="button" class="pg-link" data-ct="${nueva ? 'entra">¿Ya tienes cuenta? Inicia sesión' : cuentaD ? 'olvido">He olvidado la contraseña' : 'crea">¿No tienes cuenta? Créala'}</button></form>`;
+    ct.innerHTML = top + `<div class="ct-t" role="tablist"><button type="button" role="tab" aria-selected="${nueva}" data-ct="crea">Crear cuenta</button><button type="button" role="tab" aria-selected="${!nueva}" data-ct="entra">Iniciar sesión</button></div><form class="ct-c" data-nueva="${nueva ? 1 : ''}"><h2>${nueva ? 'Crea tu cuenta' : 'Inicia sesión'}</h2><p>${nueva ? 'No hace falta para pedir. Sirve para guardar tus datos y ver tus pedidos.' : 'Entra para ver tus pedidos y no volver a escribir tus datos.'}</p>${nueva ? c('ct-nombre', 'Nombre', 'maxlength="60" autocomplete="name"') + c('ct-tel', 'Teléfono', 'type="tel" pattern="[0-9+ .\\(\\)\\-]{9,20}" title="Un teléfono de 9 cifras" autocomplete="tel"') : ''}${c('ct-mail', 'Gmail o correo', 'type="email" maxlength="120" autocomplete="username"')}${c('ct-pw', 'Contraseña', `type="password" minlength="6" maxlength="80" autocomplete="${nueva ? 'new-password' : 'current-password'}"`)}<p class="err" role="alert"></p><button class="btn red">${nueva ? 'Crear cuenta' : 'Entrar'}</button><button type="button" class="pg-link" data-ct="${nueva ? 'entra">¿Ya tienes cuenta? Inicia sesión' : cuentaD ? 'olvido">He olvidado la contraseña' : 'crea">¿No tienes cuenta? Créala'}</button></form>`;
   }
   if (!ct.open) ct.showModal();
 }
