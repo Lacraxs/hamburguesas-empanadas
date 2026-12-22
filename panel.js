@@ -9,7 +9,7 @@ const box = $('#panel'), hoja = Object.assign(document.createElement('dialog'), 
 
 /* ---------- utilidades ---------- */
 const I = {
-  inicio: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', pedidos: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2', reservas: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',
+  inicio: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', pedidos: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
   carta: 'M4 4h8l8 8-8 8-8-8zM8 8h.01', clientes: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5a6 6 0 0 1 3 5.5',
   ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', salir: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9', mas: 'M12 5v14M5 12h14', correo: 'M4 6h16v12H4zM4 7l8 6 8-6',
   escudo: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z', tarjeta: 'M3 6h18v12H3zM3 10h18', ok: 'M5 12l5 5 9-10', tienda: 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6', prueba: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8',
@@ -20,7 +20,6 @@ const dia = t => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month
 const hora = t => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const deHoy = t => new Date(t).toDateString() === new Date().toDateString();
 const delMes = t => { const a = new Date(t), b = new Date(); return a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear(); };
-const fechaTxt = f => { const [y, m, d] = String(f).split('-').map(Number); return y ? new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : esc(f); };
 const codigo = () => 'MH-' + [...crypto.getRandomValues(new Uint8Array(5))].map(b => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join('');
 const guarda = async (ruta, x) => { const r = db.doc(ruta); return (await r.get()).exists ? r.update(x) : r.set(x); };
 const lee = s => s.exists ? s.data() : null;
@@ -28,10 +27,10 @@ const corta = (t, n) => String(t ?? '').trim().slice(0, n);
 const esCorreo = t => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t || '');
 const waCliente = tel => { let n = String(tel || '').replace(/\D/g, ''); if (n.length === 9) n = '34' + n; return n.length > 9 ? n : ''; };
 
-/* ---------- pedidos y reservas ----------
-   orders/<cliente> guarda { p: {codigo: pedido}, r: {codigo: reserva} }. null = borrado. */
+/* ---------- pedidos ----------
+   orders/<cliente> guarda { p: {codigo: pedido} }. null = borrado. */
 const junta = k => Object.entries(datos).flatMap(([doc, d]) => Object.entries(d[k] || {}).filter(([, v]) => v && v.t).map(([c, v]) => ({ ...v, c, doc }))).sort((a, b) => b.t - a.t);
-const pedidos = () => junta('p'), reservas = () => junta('r');
+const pedidos = () => junta('p');
 const buscaP = c => pedidos().find(o => o.c === c);
 const EST = { nuevo: 'Nuevo', cocina: 'En cocina', reparto: 'Repartiendo', entregado: 'Entregado', cancelado: 'Cancelado' };
 const est = o => EST[o.estado] || 'Nuevo';
@@ -65,14 +64,6 @@ function enviarDesdeLaWeb() {
       return { ...o, c };
     } finally { P.enviando = false; }
   };
-  P.reserva = async (f, form) => {
-    const msg = $('.msg', form), b = $('.btn', form); b.disabled = true;
-    try {
-      await guarda('orders/' + yo, { r: { [codigo()]: { t: Date.now(), estado: 'nueva', nombre: corta(f.nombre, 60), tel: corta(f.tel, 20), personas: corta(f.personas, 10), dia: corta(f.dia, 10), hora: corta(f.hora, 5), prueba: enPruebas() } } });
-      form.reset(); msg.textContent = 'Reserva enviada. Te la confirmamos por teléfono o WhatsApp.';
-    } catch { msg.textContent = 'No se ha podido enviar la reserva. Prueba otra vez.'; }
-    b.disabled = false;
-  };
 }
 
 /* ---------- la web toma los datos del panel ---------- */
@@ -86,7 +77,7 @@ function aplica() {
   Object.assign(COBRO, { avisoWa: cfg.wa !== false });
   abierto = cfg.abierto !== false;
   const h = JSON.stringify([PLATOS, vendidas]);
-  if (h !== huella) { huella = h; pintaCarta(); $$('[data-emps] .rv').forEach(e => e.classList.add('in')); llenaPlatos(fichas()); }
+  if (h !== huella) { huella = h; pintaCarta(); llenaPlatos(fichas()); }
   pintaNegocio(); if (!P.enviando) { pintaPedido(); refrescaPago(); }
   refresca();
 }
@@ -96,8 +87,8 @@ P.base = { ...NEGOCIO };
 let ac;
 function pita() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); [[880, 0], [1320, .18]].forEach(([f, d]) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.2, ac.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d + .35); o.connect(g).connect(ac.destination); o.start(ac.currentTime + d); o.stop(ac.currentTime + d + .4); }); } catch {} }
 function mira() {
-  const t = [...pedidos(), ...reservas()], ids = new Set(t.map(x => x.c));
-  if (vistos && cfg.aviso !== false) { const n = t.find(x => !vistos.has(x.c)); if (n && visible()) { pita(); toast(n.items ? `Pedido nuevo: ${n.c}, ${eur(n.total)}` : `Reserva nueva: ${n.nombre}`); } }
+  const t = pedidos(), ids = new Set(t.map(x => x.c));
+  if (vistos && cfg.aviso !== false) { const n = t.find(x => !vistos.has(x.c)); if (n && visible()) { pita(); toast(`Pedido nuevo: ${n.c}, ${eur(n.total)}`); } }
   vistos = ids;
 }
 
@@ -109,7 +100,7 @@ const daPase = v => { pase = v; try { sessionStorage.setItem('pn-pase', v); } ca
 const cerrado = () => clave && pase !== clave.h.slice(0, 20);
 
 /* ---------- pantallas ---------- */
-const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['reservas', 'Reservas'], ['carta', 'Carta'], ['clientes', 'Clientes'], ['ajustes', 'Ajustes']];
+const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['carta', 'Carta'], ['clientes', 'Clientes'], ['ajustes', 'Ajustes']];
 const entra = () => dueno || (admin && permitido);
 const visible = () => !box.hidden && entra() && !cerrado();
 const cab = (t, s, b = '') => `<div class="pn-cab"><div><h1>${t}</h1><p>${s}</p></div><div class="pn-acc">${b}</div></div>`;
@@ -120,9 +111,9 @@ const filaP = o => `<button class="pn-fila" data-a="ver" data-id="${esc(o.c)}"><
 
 const V = {
   inicio() {
-    const O = pedidos(), R = reservas(), mes = O.filter(o => vende(o) && delMes(o.t)), abiertos = O.filter(o => ['nuevo', 'cocina', 'reparto'].includes(o.estado)), rn = R.filter(r => r.estado === 'nueva').length, nuevos = O.filter(o => o.estado === 'nuevo').length;
+    const O = pedidos(), mes = O.filter(o => vende(o) && delMes(o.t)), abiertos = O.filter(o => ['nuevo', 'cocina', 'reparto'].includes(o.estado)), nuevos = O.filter(o => o.estado === 'nuevo').length;
     const hacer = [
-      nuevos && ['pedidos', nuevos === 1 ? 'Tienes 1 pedido nuevo' : `Tienes ${nuevos} pedidos nuevos`, 'Verlos'], rn && ['reservas', rn === 1 ? 'Hay 1 reserva sin confirmar' : `Hay ${rn} reservas sin confirmar`, 'Verlas'],
+      nuevos && ['pedidos', nuevos === 1 ? 'Tienes 1 pedido nuevo' : `Tienes ${nuevos} pedidos nuevos`, 'Verlos'],
       ...PLATOS.filter(p => !p.off && !quedan(p)).map(p => ['carta', `Agotado: ${p.nombre}`, 'Reponer']), ...PLATOS.filter(p => p.precio == null).map(p => ['carta', `Sin precio: ${p.nombre}`, 'Ponerlo']),
       !cfg.whatsapp && !P.base.whatsapp && ['ajustes', 'Falta el WhatsApp del local', 'Ponerlo'], !cfg.horario && ['ajustes', 'Falta el horario', 'Ponerlo'],
     ].filter(Boolean);
@@ -135,12 +126,6 @@ const V = {
   pedidos() {
     return cab('Pedidos', 'Todo lo que piden tus clientes, al momento.', `<button class="pn-b p" data-a="prueba">${ic('mas')}Pedido de prueba</button>`)
       + `<section class="pn-caja"><nav class="pn-tabs" id="pn-tabs"></nav><div class="pn-busca"><input id="pn-q" type="search" placeholder="Buscar código, nombre, email o teléfono" aria-label="Buscar pedidos" value="${esc(P.q)}">${bajar ? '<button class="pn-b" data-a="csv">Exportar CSV</button>' : ''}</div><div class="pn-filas" id="pn-lista"></div></section>`;
-  },
-  reservas() {
-    const R = reservas().sort((a, b) => (a.estado === 'nueva' ? 0 : 1) - (b.estado === 'nueva' ? 0 : 1) || String(b.dia + b.hora).localeCompare(a.dia + a.hora));
-    return cab('Reservas', 'Las mesas que te piden desde la web.')
-      + `<section class="pn-caja">${R.length ? `<div class="pn-filas">${R.map(r => { const w = waCliente(r.tel); return `<div class="pn-fila res"><span><b>${esc(r.nombre)}</b><small>${esc(r.tel)}</small></span><span class="pn-que">${esc(fechaTxt(r.dia))}, ${esc(r.hora)} · ${esc(r.personas)} ${r.personas === '1' ? 'persona' : 'personas'}</span><span class="pn-est">${r.prueba ? pill('Prueba', 'gris') : ''}${pill({ nueva: 'Sin confirmar', confirmada: 'Confirmada', rechazada: 'Rechazada' }[r.estado] || 'Sin confirmar', COL[r.estado])}</span>
-        <span class="pn-acc">${r.estado !== 'confirmada' ? `<button class="pn-b p" data-a="res" data-id="${esc(r.c)}" data-v="confirmada">Confirmar</button>` : w ? `<a class="pn-b" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(`Hola ${r.nombre}, tu mesa para ${r.personas} el ${fechaTxt(r.dia)} a las ${r.hora} está confirmada. Man.hu`)}">Avisar por WhatsApp</a>` : ''}${r.estado === 'nueva' ? `<button class="pn-b" data-a="res" data-id="${esc(r.c)}" data-v="rechazada">Rechazar</button>` : `<button class="pn-b d" data-a="resborra" data-id="${esc(r.c)}">Borrar</button>`}</span></div>`; }).join('')}</div>` : vacio('reservas', 'Todavía no hay reservas', 'Cuando alguien reserve mesa en la web, saldrá aquí.')}</section>`;
   },
   carta() {
     return cab('Carta', 'Lo que cambies aquí se ve al momento en la web.', `<button class="pn-b p" data-a="plato" data-id="">${ic('mas')}Nuevo plato</button>`)
@@ -156,11 +141,11 @@ const V = {
     return cab('Clientes', 'Quién te pide, cuánto y cuándo.') + `<section class="pn-caja">${L.length ? `<div class="pn-filas">${L.map(c => `<div class="pn-fila cli"><span><b>${esc(c.nombre)}</b><small>${esc(c.tel)}${c.email ? ' · ' + esc(c.email) : ''}</small></span><span class="pn-que">Último: ${dia(c.t)}</span><span class="pn-est">${c.prueba ? pill('Prueba', 'gris') : ''}${pill(c.n === 1 ? '1 pedido' : c.n + ' pedidos')}</span><strong>${eur(c.total)}</strong></div>`).join('')}</div>` : vacio('clientes', 'Aún no hay clientes', 'Aparecerán aquí con su primer pedido.')}</section>`;
   },
   ajustes() {
-    const T = pedidos().filter(o => o.prueba).length + reservas().filter(r => r.prueba).length, ch = (b, t) => `<div class="pn-ch ${b ? 'si' : ''}">${b ? ic('ok') : '<i></i>'}${t}</div>`;
+    const T = pedidos().filter(o => o.prueba).length, ch = (b, t) => `<div class="pn-ch ${b ? 'si' : ''}">${b ? ic('ok') : '<i></i>'}${t}</div>`;
     const campo = (id, t, v, x = '') => `<label class="pn-f">${t}<input id="${id}" value="${esc(v)}" ${x}></label>`;
     return cab('Ajustes', 'El local, los avisos, los pagos y los accesos.') + '<div class="pn-tres">'
       + caja('local', 'tienda', 'Datos del local', '', campo('aj-wa', 'WhatsApp', cfg.whatsapp || P.base.whatsapp, 'inputmode="tel" placeholder="600 000 000"') + campo('aj-hor', 'Horario', cfg.horario || '', 'placeholder="De martes a domingo, de 20:00 a 24:00" maxlength="140"'), '<button class="pn-b p" data-a="local">Guardar</button>')
-      + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Que suene en el panel<small>Suena y sale un mensaje cuando entra un pedido o una reserva, con el panel abierto.</small>', 'aviso') + inter('aj-wsp', cfg.wa !== false, 'Que llegue el pedido al WhatsApp<small>Al confirmar, al cliente se le abre WhatsApp con el pedido ya escrito para tu número y le da a enviar.</small>', 'wa') + (cfg.whatsapp || P.base.whatsapp ? '' : '<p class="pn-err">Falta poner el WhatsApp en Datos del local.</p>'))
+      + caja('avisos', 'ok', 'Avisos', '', inter('aj-son', cfg.aviso !== false, 'Que suene en el panel<small>Suena y sale un mensaje cuando entra un pedido, con el panel abierto.</small>', 'aviso') + inter('aj-wsp', cfg.wa !== false, 'Que llegue el pedido al WhatsApp<small>Al terminar, el cliente tiene un botón que abre WhatsApp con el pedido ya escrito para tu número.</small>', 'wa') + (cfg.whatsapp || P.base.whatsapp ? '' : '<p class="pn-err">Falta poner el WhatsApp en Datos del local.</p>'))
       + caja('cobros', 'tarjeta', 'Pago en persona', '', Object.entries(PAGOS).map(([k, p]) => `<label class="pn-sw pn-pago">${logoPago(k)}<span>${p.n}</span><input type="checkbox" id="pg-${k}" ${COBRO[k] ? 'checked' : ''} data-c="pago" data-v="${k}"><i></i></label>`).join('') + '<p class="pn-nota">Lo que actives es lo que puede elegir el cliente al pedir. Siempre paga en persona.</p>')
       + caja('pruebas', 'prueba', 'Pruebas', enPruebas() ? pill('Activo', 'azul') : '', ch(PLATOS.length && PLATOS.every(p => p.precio != null), 'Todos los platos con precio') + ch(cfg.whatsapp || P.base.whatsapp, 'WhatsApp del local') + ch(cfg.horario, 'Horario') + ch(abierto, 'Pedidos abiertos') + inter('aj-pru', enPruebas(), 'Mis pedidos de la web son de prueba<small>No cuentan en las ventas ni en los límites.</small>', 'pruebas'), `<button class="pn-b d" data-a="limpia" ${T ? '' : 'disabled'}>Borrar pruebas (${T})</button><button class="pn-b p" data-a="prueba">Pedido de prueba</button>`)
       + caja('permisos', 'clientes', 'Permisos del panel', pill(acceso.length + 1, 'azul'), `<div class="pn-li"><span><b>Propietario</b><small>Tu cuenta de Claude</small></span>${pill('Total', 'ama')}</div>${acceso.map(m => `<div class="pn-li"><span><b>Equipo</b><small>${esc(m)}</small></span><button class="pn-l" data-a="quitaacceso" data-id="${esc(m)}" data-seguro="1">Quitar</button></div>`).join('')}<form id="f-acceso">${campo('ac-mail', 'Añadir un Gmail', '', 'type="email" placeholder="correo@gmail.com" autocomplete="off"')}</form><p class="pn-nota">Cuando inicie sesión en la web con ese correo le sale el botón Panel. En esta copia de Claude, además, tienes que pulsar Compartir y ponerlo como Editor.</p>`, '<button class="pn-b p" data-a="daacceso">Dar acceso</button>')
@@ -193,7 +178,7 @@ function pinta() {
     return;
   }
   if (!$('#pn-main')) marco();
-  $$('aside nav button', box).forEach(b => { b.setAttribute('aria-current', b.dataset.id === P.tab ? 'page' : 'false'); const n = b.dataset.id === 'pedidos' ? pedidos().filter(o => o.estado === 'nuevo').length : b.dataset.id === 'reservas' ? reservas().filter(r => r.estado === 'nueva').length : 0; b.toggleAttribute('data-n', !!n); if (n) b.dataset.n = n; });
+  $$('aside nav button', box).forEach(b => { b.setAttribute('aria-current', b.dataset.id === P.tab ? 'page' : 'false'); const n = b.dataset.id === 'pedidos' ? pedidos().filter(o => o.estado === 'nuevo').length : 0; b.toggleAttribute('data-n', !!n); if (n) b.dataset.n = n; });
   $('#pn-main').innerHTML = V[P.tab](); lista();
 }
 /* si estás escribiendo no se repinta: se espera a que termines */
@@ -252,8 +237,6 @@ const A = {
   prueba: async () => { await dePrueba(); if (P.tab === 'ajustes') toast('Pedido de prueba creado'); },
   paso: async d => { await estado(buscaP(d.id), d.v); if (d.v === 'cancelado' || d.v === 'entregado') hoja.close(); else verPedido(d.id); toast(`${d.id}: ${EST[d.v].toLowerCase()}`); },
   borrapedido: async d => { await db.doc('orders/' + buscaP(d.id).doc).update({ p: { [d.id]: null } }); hoja.close(); toast('Pedido borrado'); },
-  res: async d => { await cambia(reservas().find(r => r.c === d.id), 'r', { estado: d.v }); toast(d.v === 'confirmada' ? 'Reserva confirmada' : 'Reserva rechazada'); },
-  resborra: async d => { await db.doc('orders/' + reservas().find(r => r.c === d.id).doc).update({ r: { [d.id]: null } }); toast('Reserva borrada'); },
   plato: d => verPlato(d.id),
   guardaplato: async (d, b) => {
     const f = b.closest('.pn-plato'), precio = num($('[data-k=precio]', f).value), limite = num($('[data-k=limite]', f).value, true);
@@ -370,7 +353,7 @@ ct.addEventListener('submit', async e => {
 
 /* ---------- arranque ---------- */
 /* si la página se actualiza sola, no se pierde lo escrito en los formularios de la web */
-const campos = () => $$('#pago-f input:not([name=pago]), [data-book] input, [data-book] select, [data-join] input');
+const campos = () => $$('#pago-f input:not([name=pago]), [data-join] input');
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ tab: P.tab, f: campos().map(e => e.type === 'radio' ? e.checked : e.value) }));
 const vuelve = d => { if (d?.tab && V[d.tab]) P.tab = d.tab; d?.f?.forEach((v, i) => { const e = campos()[i]; if (!e) return; if (typeof v === 'boolean') e.checked = v; else if (v) e.value = v; }); if (!box.hidden) pinta(); };
@@ -385,7 +368,7 @@ ruta();
   db.doc('config/site').onSnapshot(s => { cfg = lee(s) || {}; aplica(); }, mal);
   db.collection('products').onSnapshot(s => { prods = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); aplica(); }, mal);
   db.collection('stock').onSnapshot(s => { for (const k in vendidas) delete vendidas[k]; s.docs.forEach(d => vendidas[d.id] = d.data().v || 0); aplica(); }, mal);
-  if (yo && (await user.can?.('data.write').catch(() => null)) !== false) { enviaPedido = P.pide; enviaReserva = P.reserva; pintaPedido(); }
+  if (yo && (await user.can?.('data.write').catch(() => null)) !== false) { enviaPedido = P.pide; pintaPedido(); }
   if (yo) {
     db.doc(`data/users/${yo}/cuenta`).onSnapshot(s => { cuentaD = lee(s); let m = ''; try { m = localStorage.getItem('mh-sesion') || ''; } catch {} sesion = cuentaD && m === cuentaD.email ? m : ''; pintaSesion(); }, () => {});
     db.doc('config/acceso').onSnapshot(s => { P.huellas = lee(s)?.h || []; mirasesion(); }, () => {});

@@ -31,19 +31,19 @@ function ve(n) {
   confirmar();
   $('.pg-cuerpo', pg).scrollTop = 0;
 }
-/* tarjeta que sale al elegir la forma de pago, y botón final */
+/* tarjeta que sale al elegir la forma de pago */
 const COMO = { efectivo: 'en efectivo', bizum: 'con Bizum', transferencia: 'por transferencia' };
 const porWa = () => !!NEGOCIO.whatsapp && (COBRO.avisoWa || !enviaPedido);
 function armaPedido() {
   const f = datosF();
   return { c: codigo, t: Date.now(), estado: 'nuevo', items: enPedido().map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio })), total: Math.round(suma() * 100) / 100, nombre: f.nombre.slice(0, 60), tel: f.tel.slice(0, 20), modo: 'domicilio', dir: dirTexto(f).slice(0, 300), nota: (f.nota || '').slice(0, 200), pago: f.pago, pagado: false };
 }
+const listaP = o => `<ul class="pg-lis">${o.items.map(i => `<li><span>${i.q} x ${esc(i.n)}</span><b>${eur(i.q * i.e)}</b></li>`).join('')}<li><b>Total</b><b>${eur(o.total)}</b></li></ul>`;
 function confirmar() {
-  const caja = $('.pg-conf', form), b = $('[data-pg-sigue]', pg), a = $('[data-pg-wa]', pg), f = datosF(), si = paso === 2 && !!f.pago;
-  caja.hidden = !si; b.textContent = paso === 1 ? 'Elegir forma de pago' : 'Confirmar pedido'; b.hidden = si && porWa(); a.hidden = !b.hidden;
+  const caja = $('.pg-conf', form), si = paso === 2 && !!datosF().pago;
+  caja.hidden = !si; $('[data-pg-sigue]', pg).textContent = paso === 1 ? 'Elegir forma de pago' : 'Continuar';
   if (!si) return; const o = armaPedido();
-  caja.innerHTML = `<h3>${CASA}Te lo llevamos a casa</h3><p>${esc(o.dir)}</p><p>${comoPagar(o)}</p><p class="pg-nota">${porWa() ? 'Al confirmar se abre WhatsApp con tu pedido ya escrito. Solo tienes que darle a enviar.' : COBRO.esDueno() ? 'Falta poner el número de WhatsApp en Panel, Ajustes. Mientras tanto, el pedido entra solo en el panel.' : 'Revisa que esté todo bien y confirma.'}</p>`;
-  if (porWa()) a.href = enlaceWa(o);
+  caja.innerHTML = `<h3>${CASA}Te lo llevamos a casa</h3><p>${esc(o.dir)}</p>${listaP(o)}<p>${comoPagar(o)}</p>`;
 }
 window.abrePago = () => {
   if (!enPedido().length || !abierto) return;
@@ -58,7 +58,7 @@ let P_enviando = false;
 const limpiaWa = s => String(s).replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
 const mensaje = o => [
   `${COBRO.esPrueba() ? '*[PRUEBA]* ' : ''}*NUEVO PEDIDO · MAN.HU*\nCódigo: ${o.c}`,
-  `*Pedido*\n${o.items.map(i => `- ${i.q} x ${i.n}: ${eur(i.q * i.e)}`).join('\n')}`,
+  `*Pedido*\n${o.items.map(i => `- ${i.q} x ${limpiaWa(i.n)}: ${eur(i.q * i.e)}${i.q > 1 ? ` (${eur(i.e)} por unidad)` : ''}`).join('\n')}`,
   `*Total: ${eur(o.total)}*`,
   `*Cliente*\nNombre: ${limpiaWa(o.nombre)}\nTeléfono: ${limpiaWa(o.tel)}`,
   `*Entrega a domicilio*\n${limpiaWa(o.dir)}`,
@@ -69,33 +69,27 @@ const enlaceWa = o => `https://wa.me/${NEGOCIO.whatsapp}?text=${encodeURICompone
 function comoPagar(o) {
   return `Pagas <b>${eur(o.total)}</b> ${COMO[o.pago]} en persona, al recibir el pedido.`;
 }
-function listo(o, guardado, wa) {
+function listo(o, guardado) {
   $('.pg-fin', pg).innerHTML = `<svg class="pg-ok" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28"/><path pathLength="1" d="M18 31l8 8 16-18"/></svg>
-    <h2 tabindex="-1">${guardado ? '¡Pedido recibido!' : 'Ya casi está'}</h2><p>${guardado ? `Gracias, ${esc(o.nombre)}. Te lo llevamos a casa.` : 'Dale a enviar en WhatsApp para que nos llegue tu pedido.'}<br>Tu código es <b class="sel">${o.c}</b>.</p>
-    <div class="pg-como">${logoPago(o.pago)}<p>${comoPagar(o)}</p></div>
-    ${wa ? `${guardado ? '<p class="pg-nota">En WhatsApp tienes tu pedido escrito. Dale a enviar.</p>' : ''}<a class="btn green pg-wa" target="_blank" rel="noopener" href="${esc(wa)}">${WA}Abrir WhatsApp otra vez</a>` : ''}<button type="button" class="pg-link" data-pg-cierra>Volver a la web</button>`;
-  ve(3); $('.pg-fin h2', pg).focus();
+    <h2 tabindex="-1">${guardado ? '¡Pedido recibido!' : 'Falta un paso'}</h2><p>${guardado ? `Gracias, ${esc(o.nombre)}. Te lo llevamos a casa.` : 'Confírmalo por WhatsApp para que nos llegue.'}<br>Tu código es <b class="sel">${o.c}</b>.</p>
+    ${listaP(o)}<div class="pg-como">${logoPago(o.pago)}<p>${comoPagar(o)}</p></div>
+    ${porWa() ? `<a class="btn pg-wa" target="_blank" rel="noopener" href="${esc(enlaceWa(o))}">${WA}Confirmar por WhatsApp</a><p class="pg-nota">Se abre WhatsApp con tu pedido ya escrito. Solo tienes que darle a enviar.</p>` : COBRO.esDueno() && !NEGOCIO.whatsapp ? '<p class="pg-nota">Aquí sale el botón de WhatsApp cuando pongas tu número en Panel, Ajustes.</p>' : ''}<button type="button" class="pg-link" data-pg-cierra>Volver a la web</button>`;
+  ve(3); $('.pg-fin h2', pg).focus({ preventScroll: true });
 }
-async function confirma(wa = '') {
-  let o = armaPedido(); const b = $('[data-pg-sigue]', pg), a = $('[data-pg-wa]', pg), guardado = !!enviaPedido;
-  P_enviando = b.disabled = true; b.textContent = 'Enviando...'; a.classList.add('espera');
-  await new Promise(r => setTimeout(r)); /* deja que el enlace abra WhatsApp antes de cambiar la pantalla */
+async function confirma() {
+  let o = armaPedido(); const b = $('[data-pg-sigue]', pg), guardado = !!enviaPedido;
+  P_enviando = b.disabled = true; b.textContent = 'Enviando...';
   try {
     if (guardado) o = await enviaPedido(o);
-    pedido = {}; pintaPedido(); $('[name=nota]', form).value = ''; listo(o, guardado, wa);
-  } catch { if (wa) { pedido = {}; pintaPedido(); listo(o, false, wa); } else { ve(2); err('No se ha podido enviar el pedido. Prueba otra vez.'); } }
-  P_enviando = b.disabled = false; a.classList.remove('espera');
+    pedido = {}; pintaPedido(); $('[name=nota]', form).value = ''; listo(o, guardado);
+  } catch { ve(2); err('No se ha podido enviar el pedido. Prueba otra vez.'); }
+  P_enviando = b.disabled = false;
 }
-$('[data-pg-wa]', pg).addEventListener('click', e => {
-  if (P_enviando) return e.preventDefault();
-  e.currentTarget.href = enlaceWa(armaPedido()); confirma(e.currentTarget.href);
-});
 form.onsubmit = e => {
   e.preventDefault(); if (P_enviando) return;
   if (paso === 2) {
     if (!datosF().pago) return err('Elige cómo quieres pagar.');
-    if (porWa()) return $('[data-pg-wa]', pg).click();
-    return enviaPedido ? confirma() : err('Aún no se puede enviar: falta poner el número de WhatsApp del local.');
+    return enviaPedido || NEGOCIO.whatsapp ? confirma() : err('Aún no se puede enviar: falta poner el número de WhatsApp del local.');
   }
   const mal = $$('[data-paso-n="1"] input', form).find(i => !i.disabled && !i.checkValidity()); if (mal) return mal.reportValidity();
   if ($$('[data-paso-n="1"] [required]', form).some(i => !i.disabled && !i.value.trim())) return err('Rellena los datos que faltan.');
