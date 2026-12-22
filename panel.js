@@ -32,11 +32,10 @@ const waCliente = tel => { let n = String(tel || '').replace(/\D/g, ''); if (n.l
 const junta = k => Object.entries(datos).flatMap(([doc, d]) => Object.entries(d[k] || {}).filter(([, v]) => v && v.t).map(([c, v]) => ({ ...v, c, doc }))).sort((a, b) => b.t - a.t);
 const pedidos = () => junta('p');
 const buscaP = c => pedidos().find(o => o.c === c);
-const EST = { nuevo: 'Nuevo', cocina: 'En cocina', reparto: 'Repartiendo', entregado: 'Entregado', cancelado: 'Cancelado' };
+const EST = { nuevo: 'Nuevo', entregado: 'Terminado', cancelado: 'Cancelado' };
 const est = o => EST[o.estado] || 'Nuevo';
-const COL = { nuevo: 'rojo', cocina: 'ama', reparto: 'azul', entregado: 'ver', cancelado: 'gris', nueva: 'rojo', confirmada: 'ver', rechazada: 'gris' };
-const SIG = { nuevo: ['cocina', 'Pasar a cocina'], cocina: ['reparto', ''], reparto: ['entregado', 'Marcar entregado'] };
-const sigTxt = o => o.estado === 'cocina' ? 'Sale a repartir' : SIG[o.estado]?.[1];
+const COL = { nuevo: 'rojo', entregado: 'ver', cancelado: 'gris' };
+const enMarcha = o => o.estado !== 'entregado' && o.estado !== 'cancelado';
 const enPruebas = () => admin && cfg.pruebas !== false;
 const vende = o => !o.prueba && o.estado !== 'cancelado';
 const cambia = (o, k, x) => db.doc('orders/' + o.doc).update({ [k]: { [o.c]: x } });
@@ -48,7 +47,7 @@ async function cuenta(o, signo) {
 }
 async function estado(o, e) {
   if (e === 'cancelado' && o.cuenta) await cuenta(o, -1);
-  await cambia(o, 'p', { estado: e, ...(e === 'entregado' && o.pago === 'efectivo' ? { pagado: true } : {}), ...(e === 'cancelado' ? { cuenta: false } : {}), h: { [e]: Date.now() } });
+  await cambia(o, 'p', { estado: e, ...(e === 'entregado' ? { pagado: true } : {}), ...(e === 'cancelado' ? { cuenta: false } : {}), h: { [e]: Date.now() } });
 }
 
 enviarDesdeLaWeb();
@@ -112,7 +111,7 @@ const filaP = o => `<button class="pn-fila" data-a="ver" data-id="${esc(o.c)}"><
 
 const V = {
   inicio() {
-    const O = pedidos(), mes = O.filter(o => vende(o) && delMes(o.t)), abiertos = O.filter(o => ['nuevo', 'cocina', 'reparto'].includes(o.estado)), nuevos = O.filter(o => o.estado === 'nuevo').length;
+    const O = pedidos(), mes = O.filter(o => vende(o) && delMes(o.t)), abiertos = O.filter(enMarcha), nuevos = abiertos.length;
     const hacer = [
       nuevos && ['pedidos', nuevos === 1 ? 'Tienes 1 pedido nuevo' : `Tienes ${nuevos} pedidos nuevos`, 'Verlos'],
       ...PLATOS.filter(p => !p.off && !quedan(p)).map(p => ['carta', `Agotado: ${p.nombre}`, 'Reponer']), ...PLATOS.filter(p => p.precio == null).map(p => ['carta', `Sin precio: ${p.nombre}`, 'Ponerlo']),
@@ -120,7 +119,7 @@ const V = {
     ].filter(Boolean);
     const kpi = (t, n, s, tab) => `<button class="pn-kpi" data-a="tab" data-id="${tab}"><span>${t}</span><b>${n}</b><small>${s}</small></button>`;
     return cab('Así va Man.hu hoy', new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), `${pill(abierto ? 'Pedidos abiertos' : 'Pedidos cerrados', abierto ? 'ver' : 'rojo')}<button class="pn-b ${abierto ? '' : 'p'}" data-a="abrir">${abierto ? 'Cerrar pedidos' : 'Abrir pedidos'}</button>`)
-      + `<div class="pn-kpis">${kpi('Ventas del mes', eur(mes.reduce((s, o) => s + o.total, 0)), mes.length === 1 ? '1 pedido' : mes.length + ' pedidos', 'pedidos')}${kpi('Por entregar', abiertos.length, 'pedidos en marcha', 'pedidos')}${kpi('Pedidos de hoy', O.filter(o => deHoy(o.t) && o.estado !== 'cancelado').length, 'con los de prueba', 'pedidos')}${kpi('Clientes', clientes().length, 'han pedido', 'clientes')}</div>`
+      + `<div class="pn-kpis">${kpi('Ventas del mes', eur(mes.reduce((s, o) => s + o.total, 0)), mes.length === 1 ? '1 pedido' : mes.length + ' pedidos', 'pedidos')}${kpi('Por entregar', abiertos.length, 'pedidos sin terminar', 'pedidos')}${kpi('Pedidos de hoy', O.filter(o => deHoy(o.t) && o.estado !== 'cancelado').length, 'con los de prueba', 'pedidos')}${kpi('Clientes', clientes().length, 'han pedido', 'clientes')}</div>`
       + `<div class="pn-dos">${caja('hacer', 'ok', 'Por hacer', hacer.length ? pill(hacer.length, 'ama') : '', hacer.length ? hacer.map(([t, x, b]) => `<div class="pn-li"><span>${esc(x)}</span><button class="pn-l" data-a="tab" data-id="${t}">${b}</button></div>`).join('') : vacio('ok', 'Todo al día', 'No tienes nada pendiente.'))}`
       + caja('ultimos', 'pedidos', 'Últimos pedidos', '<button class="pn-l" data-a="tab" data-id="pedidos">Ver todos</button>', O.length ? `<div class="pn-filas">${O.slice(0, 5).map(filaP).join('')}</div>` : vacio('pedidos', 'Todavía no hay pedidos', 'Cuando alguien pida en la web, saldrá aquí.')) + '</div>';
   },
@@ -158,7 +157,7 @@ function clientes() {
   pedidos().filter(o => o.estado !== 'cancelado').forEach(o => { const k = String(o.tel).replace(/\D/g, '').slice(-9) || o.nombre.toLowerCase(), c = m.get(k); if (c) { c.n++; c.total += o.total; c.prueba &&= o.prueba; c.email ||= o.email; } else m.set(k, { nombre: o.nombre, tel: o.tel, email: o.email, t: o.t, n: 1, total: o.total, prueba: o.prueba }); });
   return [...m.values()];
 }
-const GR = [['todos', 'Todos', () => true], ['nuevo', 'Nuevos', o => o.estado === 'nuevo'], ['cocina', 'En cocina', o => o.estado === 'cocina'], ['reparto', 'Repartiendo', o => o.estado === 'reparto'], ['entregado', 'Entregados', o => o.estado === 'entregado']];
+const GR = [['todos', 'Todos', () => true], ['nuevo', 'Nuevos', enMarcha], ['entregado', 'Terminados', o => o.estado === 'entregado'], ['cancelado', 'Cancelados', o => o.estado === 'cancelado']];
 const filtrados = () => { const q = P.q.trim().toLowerCase(); return pedidos().filter(GR.find(g => g[0] === P.est)[2]).filter(o => !q || [o.c, o.nombre, o.email, o.tel].join(' ').toLowerCase().includes(q)); };
 function lista() {
   if (!$('#pn-lista')) return; const O = pedidos(), L = filtrados();
@@ -179,7 +178,7 @@ function pinta() {
     return;
   }
   if (!$('#pn-main')) marco();
-  $$('aside nav button', box).forEach(b => { b.setAttribute('aria-current', b.dataset.id === P.tab ? 'page' : 'false'); const n = b.dataset.id === 'pedidos' ? pedidos().filter(o => o.estado === 'nuevo').length : 0; b.toggleAttribute('data-n', !!n); if (n) b.dataset.n = n; });
+  $$('aside nav button', box).forEach(b => { b.setAttribute('aria-current', b.dataset.id === P.tab ? 'page' : 'false'); const n = b.dataset.id === 'pedidos' ? pedidos().filter(enMarcha).length : 0; b.toggleAttribute('data-n', !!n); if (n) b.dataset.n = n; });
   $('#pn-main').innerHTML = V[P.tab](); lista();
 }
 /* si estás escribiendo no se repinta: se espera a que termines */
@@ -198,11 +197,16 @@ const abre = h => { hoja.innerHTML = `<div class="pn-hc">${h}</div>`; if (!hoja.
 const hcab = t => `<header><h2>${t}</h2><button data-a="cierra" aria-label="Cerrar">×</button></header>`;
 const err = t => { const e = $('.pn-err', hoja); if (e) e.textContent = t; };
 function verPedido(c) {
-  const o = buscaP(c); if (!o) return hoja.close(); const w = waCliente(o.tel), s = SIG[o.estado];
+  const o = buscaP(c); if (!o) return hoja.close(); const w = waCliente(o.tel), s = enMarcha(o);
   abre(hcab(esc(o.c)) + `<p class="pn-est">${pill(est(o), COL[o.estado])}${o.prueba ? pill('Prueba', 'gris') : ''}<span>${dia(o.t)}, ${hora(o.t)}</span></p>
     <ul class="pn-items">${o.items.map(i => `<li><span>${i.q | 0} x ${esc(i.n)}</span><b>${eur(i.q * i.e)}</b></li>`).join('')}<li class="t"><span>Total</span><b>${eur(o.total)}</b></li></ul>
     <dl><dt>Cliente</dt><dd>${esc(o.nombre)}</dd><dt>Teléfono</dt><dd>${esc(o.tel)}</dd>${o.email ? `<dt>Cuenta</dt><dd>${esc(o.email)}</dd>` : ''}${PAGOS[o.pago] ? `<dt>Pago</dt><dd class="pn-cobro">${logoPago(o.pago)}<span>${PAGOS[o.pago].n}<br>${pill(o.pagado ? 'Cobrado' : 'Sin cobrar', o.pagado ? 'ver' : 'ama')} <button class="pn-l" data-a="cobrado" data-id="${esc(o.c)}">${o.pagado ? 'Desmarcar' : 'Marcar cobrado'}</button></span></dd>` : ''}${o.partes ? filasHtml(filasDir(o.partes)) : `<dt>Dirección</dt><dd>${esc(o.dir)}</dd>`}${o.nota ? `<dt>Nota</dt><dd>${esc(o.nota)}</dd>` : ''}</dl><p class="pn-err" role="alert"></p>
-    <footer>${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="${s[0]}">${sigTxt(o)}</button>` : ''}${w ? `<a class="pn-b" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(`Hola ${o.nombre}, te escribimos de Man.hu por tu pedido ${o.c}.`)}">WhatsApp al cliente</a>` : ''}${s ? `<button class="pn-b d" data-a="paso" data-id="${esc(o.c)}" data-v="cancelado" data-seguro="1">Cancelar pedido</button>` : `<button class="pn-b d" data-a="borrapedido" data-id="${esc(o.c)}" data-seguro="1">Borrar</button>`}</footer>`);
+    <footer class="pn-ped">${w ? `<a class="pn-b wa" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(`Hola ${o.nombre}, te escribimos de Man.hu por tu pedido ${o.c}.`)}">${WA}WhatsApp al cliente</a>` : ''}${s ? `<button class="pn-b p" data-a="paso" data-id="${esc(o.c)}" data-v="entregado">Pedido terminado</button><button class="pn-b d" data-a="pidecancelar" data-id="${esc(o.c)}">Cancelar pedido</button>` : `<button class="pn-b d" data-a="borrapedido" data-id="${esc(o.c)}" data-seguro="1">Borrar</button>`}</footer>`);
+}
+function verCancelar(c) {
+  const o = buscaP(c); if (!o) return hoja.close();
+  abre(hcab('¿Cancelar pedido?') + `<p class="pn-aviso">¿Seguro que quieres cancelar el pedido <b>${esc(o.c)}</b> de <b>${esc(o.nombre)}</b>, de ${eur(o.total)}? No se puede deshacer.</p><p class="pn-err" role="alert"></p>
+    <footer class="pn-ped"><button class="pn-b" data-a="ver" data-id="${esc(o.c)}">No, volver al pedido</button><button class="pn-b d" data-a="paso" data-id="${esc(o.c)}" data-v="cancelado">Sí, cancelar pedido</button></footer>`);
 }
 let fotoNueva = null;
 function verPlato(id) {
@@ -236,7 +240,8 @@ const A = {
   ver: d => verPedido(d.id), cierra: () => hoja.close(),
   abrir: async () => { const v = !abierto; await cfgSet({ abierto: v }); toast(v ? 'Pedidos abiertos' : 'Pedidos cerrados'); },
   prueba: async () => { await dePrueba(); if (P.tab === 'ajustes') toast('Pedido de prueba creado'); },
-  paso: async d => { await estado(buscaP(d.id), d.v); if (d.v === 'cancelado' || d.v === 'entregado') hoja.close(); else verPedido(d.id); toast(`${d.id}: ${EST[d.v].toLowerCase()}`); },
+  pidecancelar: d => verCancelar(d.id),
+  paso: async d => { await estado(buscaP(d.id), d.v); hoja.close(); toast(`${d.id}: ${EST[d.v].toLowerCase()}`); },
   borrapedido: async d => { await db.doc('orders/' + buscaP(d.id).doc).update({ p: { [d.id]: null } }); hoja.close(); toast('Pedido borrado'); },
   plato: d => verPlato(d.id),
   guardaplato: async (d, b) => {
