@@ -1,6 +1,6 @@
 /* ===== FINALIZAR PEDIDO: datos, forma de pago y confirmación ===== */
 /* El panel puede cambiar estos valores. El pago siempre es en persona. */
-const COBRO = { efectivo: true, bizum: true, transferencia: true, avisoWa: true, esPrueba: () => false, esDueno: () => false };
+const COBRO = { efectivo: true, bizum: true, transferencia: true, avisoWa: true, esDueno: () => false };
 const PAGOS = {
   efectivo: { n: 'Efectivo', d: 'En mano, en persona', c: '#2c8237', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="8" y="3" width="36" height="20" rx="3" fill="#fff" opacity=".45"/><rect x="4" y="8" width="36" height="20" rx="3" fill="#fff"/><circle cx="22" cy="18" r="6" fill="#2c8237"/><text x="22" y="21.6" text-anchor="middle" font-size="10" font-weight="700" font-family="Barlow,sans-serif" fill="#fff">€</text><circle cx="10" cy="18" r="1.6" fill="#2c8237"/><circle cx="34" cy="18" r="1.6" fill="#2c8237"/></svg>' },
   bizum: { n: 'Bizum', d: 'Con el móvil, en persona', c: '#05b8c8', i: '<svg viewBox="0 0 48 32" aria-hidden="true"><text x="24" y="21.5" text-anchor="middle" font-size="17" font-weight="800" font-style="italic" letter-spacing="-.6" font-family="Barlow,Arial,sans-serif" fill="#fff">bizum</text></svg>' },
@@ -36,7 +36,7 @@ const COMO = { efectivo: 'en efectivo', bizum: 'con Bizum', transferencia: 'por 
 const porWa = () => !!NEGOCIO.whatsapp && (COBRO.avisoWa || !enviaPedido);
 function armaPedido() {
   const f = datosF();
-  return { c: codigo, t: Date.now(), estado: 'nuevo', items: enPedido().map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio })), total: Math.round(suma() * 100) / 100, nombre: f.nombre.slice(0, 60), tel: f.tel.slice(0, 20), modo: 'domicilio', dir: dirTexto(f).slice(0, 300), nota: (f.nota || '').slice(0, 200), pago: f.pago, pagado: false };
+  return { c: codigo, t: Date.now(), estado: 'nuevo', items: enPedido().map(p => ({ id: p.id, n: p.nombre, q: pedido[p.id], e: p.precio })), total: Math.round(suma() * 100) / 100, nombre: f.nombre.slice(0, 60), tel: f.tel.slice(0, 20), modo: 'domicilio', dir: dirTexto(f).slice(0, 300), partes: { calle: f.calle, piso: f.piso, cp: f.cp, ciudad: f.ciudad, indica: f.indica }, nota: (f.nota || '').slice(0, 200), pago: f.pago, pagado: false };
 }
 const listaP = o => `<ul class="pg-lis">${o.items.map(i => { const p = PLATOS.find(p => p.id === i.id); return `<li>${p ? `<img src="${foto(p)}" alt="" class="${p.foto ? 'ph' : ''}">` : ''}<span><b>${i.q} x ${esc(i.n)}</b><small>${eur(i.e)} por unidad</small></span><b>${eur(i.q * i.e)}</b></li>`; }).join('')}<li><b>Total</b><b>${eur(o.total)}</b></li></ul>`;
 function confirmar() {
@@ -55,16 +55,19 @@ window.refrescaPago = () => { if (!pg.open || paso === 3 || P_enviando) return; 
 let P_enviando = false;
 
 /* texto del WhatsApp: por bloques, con los títulos en negrita */
-const limpiaWa = s => String(s).replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
-const mensaje = o => [
-  `${COBRO.esPrueba() ? '*[PRUEBA]* ' : ''}*NUEVO PEDIDO · MAN.HU*\nCódigo: ${o.c}`,
-  `*Pedido*\n${o.items.map(i => `- ${i.q} x ${limpiaWa(i.n)}: ${eur(i.q * i.e)}${i.q > 1 ? ` (${eur(i.e)} por unidad)` : ''}`).join('\n')}`,
-  `*Total: ${eur(o.total)}*`,
-  `*Cliente*\nNombre: ${limpiaWa(o.nombre)}\nTeléfono: ${limpiaWa(o.tel)}`,
-  `*Entrega a domicilio*\n${limpiaWa(o.dir)}`,
-  `*Pago en persona*\n${PAGOS[o.pago].n}, al recibir el pedido`,
-  o.nota && `*Nota para la cocina*\n${limpiaWa(o.nota)}`,
-].filter(Boolean).join('\n\n');
+const limpiaWa = s => String(s ?? '').replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
+const mensaje = o => {
+  const d = o.partes, linea = (t, v) => limpiaWa(v) && `• ${t}: ${limpiaWa(v)}`, bloque = (...l) => l.filter(Boolean).join('\n');
+  return [
+    bloque('🆕 *PEDIDO · MAN.HU*', `📋 Código: ${o.c}`),
+    bloque('🍔 *PEDIDO*', ...o.items.map(i => `• ${i.q} × ${limpiaWa(i.n)} — ${eur(i.q * i.e)}`), `💰 *TOTAL: ${eur(o.total)}*`),
+    bloque('👤 *CLIENTE*', `• ${limpiaWa(o.nombre)} · ${limpiaWa(o.tel)}`),
+    bloque('📍 *DIRECCIÓN*', linea('Calle', d.calle), linea('Piso', d.piso), linea('Código postal', d.cp), linea('Ciudad', d.ciudad), linea('Indicaciones', d.indica)),
+    bloque('💳 *PAGO*', `• ${PAGOS[o.pago].n} al recibir`),
+    limpiaWa(o.nota) && bloque('📝 *NOTA*', `• ${limpiaWa(o.nota)}`),
+    '━━━━━━━━━━━━━━━━━━',
+  ].filter(Boolean).join('\n\n');
+};
 const enlaceWa = o => `https://wa.me/${NEGOCIO.whatsapp}?text=${encodeURIComponent(mensaje(o))}`;
 function comoPagar(o) {
   return `Pagas <b>${eur(o.total)}</b> ${COMO[o.pago]} en persona, al recibir el pedido.`;

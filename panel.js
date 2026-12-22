@@ -310,7 +310,7 @@ hoja.addEventListener('submit', async e => {
   catch { err('No se ha podido guardar. Prueba otra vez.'); b.disabled = false; b.textContent = 'Guardar'; }
 });
 
-COBRO.esPrueba = enPruebas; COBRO.esDueno = () => admin;
+COBRO.esDueno = () => admin;
 
 /* ---------- iniciar sesión (opcional) ---------- */
 const ct = Object.assign(document.createElement('dialog'), { className: 'cuenta' }); ct.setAttribute('aria-label', 'Tu cuenta'); document.body.append(ct);
