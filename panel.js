@@ -36,8 +36,9 @@ const EST = { nuevo: 'Nuevo', entregado: 'Terminado', cancelado: 'Cancelado' };
 const est = o => EST[o.estado] || 'Nuevo';
 const COL = { nuevo: 'rojo', entregado: 'ver', cancelado: 'gris' };
 const enMarcha = o => o.estado !== 'entregado' && o.estado !== 'cancelado';
-const enPruebas = () => admin && cfg.pruebas !== false;
-const vende = o => !o.prueba && o.estado !== 'cancelado';
+const enPruebas = () => admin && cfg.pruebas === true;
+/* suma en ventas lo cobrado; al terminar un pedido queda cobrado, y cuenta en el mes en que se termina */
+const vende = o => !o.prueba && o.pagado && o.estado !== 'cancelado';
 const cambia = (o, k, x) => db.doc('orders/' + o.doc).update({ [k]: { [o.c]: x } });
 async function cuenta(o, signo) {
   for (const i of o.items) {
@@ -111,7 +112,7 @@ const filaP = o => `<button class="pn-fila" data-a="ver" data-id="${esc(o.c)}"><
 
 const V = {
   inicio() {
-    const O = pedidos(), mes = O.filter(o => vende(o) && delMes(o.t)), abiertos = O.filter(enMarcha), nuevos = abiertos.length;
+    const O = pedidos(), mes = O.filter(o => vende(o) && delMes(o.h?.entregado || o.t)), abiertos = O.filter(enMarcha), nuevos = abiertos.length;
     const hacer = [
       nuevos && ['pedidos', nuevos === 1 ? 'Tienes 1 pedido nuevo' : `Tienes ${nuevos} pedidos nuevos`, 'Verlos'],
       ...PLATOS.filter(p => !p.off && !quedan(p)).map(p => ['carta', `Agotado: ${p.nombre}`, 'Reponer']), ...PLATOS.filter(p => p.precio == null).map(p => ['carta', `Sin precio: ${p.nombre}`, 'Ponerlo']),
@@ -119,7 +120,7 @@ const V = {
     ].filter(Boolean);
     const kpi = (t, n, s, tab) => `<button class="pn-kpi" data-a="tab" data-id="${tab}"><span>${t}</span><b>${n}</b><small>${s}</small></button>`;
     return cab('Así va Man.hu hoy', new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), `${pill(abierto ? 'Pedidos abiertos' : 'Pedidos cerrados', abierto ? 'ver' : 'rojo')}<button class="pn-b ${abierto ? '' : 'p'}" data-a="abrir">${abierto ? 'Cerrar pedidos' : 'Abrir pedidos'}</button>`)
-      + `<div class="pn-kpis">${kpi('Ventas del mes', eur(mes.reduce((s, o) => s + o.total, 0)), mes.length === 1 ? '1 pedido' : mes.length + ' pedidos', 'pedidos')}${kpi('Por entregar', abiertos.length, 'pedidos sin terminar', 'pedidos')}${kpi('Pedidos de hoy', O.filter(o => deHoy(o.t) && o.estado !== 'cancelado').length, 'con los de prueba', 'pedidos')}${kpi('Clientes', clientes().length, 'han pedido', 'clientes')}</div>`
+      + `<div class="pn-kpis">${kpi('Ventas del mes', eur(mes.reduce((s, o) => s + o.total, 0)), mes.length === 1 ? '1 pedido cobrado' : mes.length + ' pedidos cobrados', 'pedidos')}${kpi('Por entregar', abiertos.length, 'pedidos sin terminar', 'pedidos')}${kpi('Pedidos de hoy', O.filter(o => deHoy(o.t) && o.estado !== 'cancelado').length, 'con los de prueba', 'pedidos')}${kpi('Clientes', clientes().length, 'han pedido', 'clientes')}</div>`
       + `<div class="pn-dos">${caja('hacer', 'ok', 'Por hacer', hacer.length ? pill(hacer.length, 'ama') : '', hacer.length ? hacer.map(([t, x, b]) => `<div class="pn-li"><span>${esc(x)}</span><button class="pn-l" data-a="tab" data-id="${t}">${b}</button></div>`).join('') : vacio('ok', 'Todo al día', 'No tienes nada pendiente.'))}`
       + caja('ultimos', 'pedidos', 'Últimos pedidos', '<button class="pn-l" data-a="tab" data-id="pedidos">Ver todos</button>', O.length ? `<div class="pn-filas">${O.slice(0, 5).map(filaP).join('')}</div>` : vacio('pedidos', 'Todavía no hay pedidos', 'Cuando alguien pida en la web, saldrá aquí.')) + '</div>';
   },
