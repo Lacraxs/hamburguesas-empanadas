@@ -147,6 +147,9 @@ const PARADAS = [0, .62, 1.32, 2.02], deMovil = matchMedia('(max-width:760px) an
 /* seis platos: los tres sabores dos veces para que la tabla esté siempre llena. La tabla gira y los platos la siguen sin torcerse */
 $('.platos').innerHTML = Array.from({ length: 6 }, (_, k) => `<img class="pl" src="img/${EMPS[k % 3][0].replace('emp', 'plato')}.webp" width="720" height="600" alt="${k > 2 ? '' : EMPS[k][1]}">`).join('');
 const platos = $$('.pl');
+/* trozos del relleno que vuelan alrededor de cada plato; el sitio de cada uno está en styles.css */
+$('.s2 .floats').innerHTML = [['pollo-1', 'pollo-3', 'perejil', 'pollo-2', 'pollo-1', 'pollo-2', 'pollo-3'], ['carne-2', 'carne-1', 'perejil', 'carne-3', 'carne-1', 'carne-2', 'carne-3'], ['queso-1', 'jamon-1', 'perejil', 'jamon-2', 'queso-2', 'jamon-1', 'queso-1']]
+  .map(l => `<div>${l.map(n => `<i><img src="img/${n === 'perejil' ? 'i' : 'v'}-${n}.webp" alt=""></i>`).join('')}</div>`).join('');
 let act = -1, sabor = -1, giro = -1.1, meta = 0, rafG = 0, tG = 0;
 PARADAS.forEach((_, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', i ? EMPS[i - 1][1] : 'Hamburguesa'); b.onclick = () => ir(i); dots.append(b); });
 const ir = i => scrollTo({ top: i > 0 ? pista.offsetTop + hero.offsetHeight * PARADAS[Math.min(i, 3)] : 0 });

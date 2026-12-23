@@ -101,6 +101,13 @@ dialog:focus{outline:0}
 .floats{pointer-events:none}.floats img{width:100%;opacity:0}.right .kick{margin-bottom:12px}
 .active .floats img{animation:ing .6s var(--d) var(--ease) both,bob 5s calc(var(--d) + .6s) ease-in-out infinite alternate}
 .floats .blur{filter:blur(2.5px)}
+/* relleno que vuela: sale de la tabla y se queda flotando */
+.s2 .floats{display:block;position:absolute;inset:0;z-index:5}.s2 .floats>div{position:absolute;inset:0;opacity:1;transform:none;transition:none}
+.s2 .floats img{display:block;animation:none;opacity:0;transform:translate(var(--ox,240px),var(--oy,40px)) rotate(150deg) scale(.2);transition:opacity .25s,transform .5s ease-in}
+.s2 .floats .ya img{transform:translate(0,-90px) rotate(-60deg) scale(.5)}
+.active .floats .on img{opacity:1;transform:rotate(var(--g,0deg));transition:opacity .3s var(--d),transform .9s var(--d) cubic-bezier(.2,1.25,.4,1)}
+.active .floats .on i{animation:vuela var(--t,3.4s) var(--d) ease-in-out infinite alternate}@keyframes vuela{from{translate:0 7px;rotate:-7deg}to{translate:0 -13px;rotate:9deg}}
+.s2 i:nth-child(1){--x:.8%;--y:12.5%;--w:min(7vw,104px);--d:.1s;--p:26;--g:-12deg}.s2 i:nth-child(2){--x:29.5%;--y:12%;--w:min(5.4vw,84px);--d:.2s;--p:16;--t:4.1s;--g:20deg}.s2 i:nth-child(3){--x:41%;--y:78%;--w:60px;--d:.3s;--p:12;--t:4.6s}.s2 i:nth-child(4){--x:44.5%;--y:18%;--w:88px;--d:.16s;--p:20;--t:3.8s;--g:35deg}.s2 i:nth-child(5){--x:5%;--y:77%;--w:84px;--d:.26s;--p:22;--t:4.3s;--g:70deg}.s2 i:nth-child(6){--x:25%;--y:79%;--w:98px;--d:.14s;--p:18;--t:3.6s;--g:-25deg}.s2 i:nth-child(7){--x:46%;--y:61%;--w:66px;--d:.34s;--p:14;--t:3.2s;--g:110deg}
 @keyframes ing{from{opacity:0;transform:scale(.1) rotate(-120deg)}to{opacity:1;transform:none}}
 @keyframes bob{to{transform:translateY(-16px) rotate(12deg)}}
 .dots{position:absolute;z-index:6;left:50%;bottom:34px;transform:translateX(-50%);display:flex}
@@ -300,20 +307,22 @@ a[data-a-cuenta]{display:none}
 }
 /* portada en el móvil: todo cabe en una pantalla y la tabla asoma por abajo */
 @media(max-width:760px){
- .s2 .txt,.s2 .floats{display:none}.s2 .copy h2{margin:2px 0 10px}.s2 h2 b{justify-self:center;font-size:clamp(58px,19vw,86px);transform-origin:50% 50%}.s2 h2 .lg{font-size:clamp(42px,13.4vw,62px)}
+ .s2 .txt{display:none}.s2 .copy h2{margin:2px 0 10px}.s2 h2 b{justify-self:center;font-size:clamp(58px,19vw,86px);transform-origin:50% 50%}.s2 h2 .lg{font-size:clamp(42px,13.4vw,62px)}
 }
 @media(max-width:760px) and (max-height:700px){.copy{top:78px}.copy h1,.copy h2{font-size:clamp(34px,11vw,46px)}.txt{font-size:15px;line-height:1.4;margin-bottom:12px}.s1 .dish{height:calc(100% - 352px);bottom:44px}.s2 h2 b{font-size:58px}.s2 h2 .lg{font-size:44px}}
 @media(max-width:760px) and (orientation:portrait){
  .mesa{--R:min(162vw,calc((var(--hh) - 322px)/.68));left:calc(50% - var(--R));top:calc(322px + max(0px,(var(--hh) - 700px)*.35));box-shadow:0 0 0 1px #0008,0 -10px 50px 4px #000b}
  @keyframes mesa{from{opacity:0;transform:translateY(26%)}to{opacity:1;transform:none}}
+ .s2 .floats{--ox:0px;--oy:170px}.s2 .floats i{scale:none;z-index:4}.s2 .floats i:nth-child(3){display:block}
+ .s2 i:nth-child(1){--x:5%;--y:31.5%;--w:66px}.s2 i:nth-child(2){--x:78%;--y:32%;--w:56px}.s2 i:nth-child(3){--x:-4%;--y:20%;--w:44px}.s2 i:nth-child(4){--x:88%;--y:11.5%;--w:50px}.s2 i:nth-child(5){--x:27%;--y:83%;--w:52px;--oy:-150px}.s2 i:nth-child(6){--x:62%;--y:81.5%;--w:56px;--oy:-150px}.s2 i:nth-child(7){--x:1%;--y:11%;--w:40px}
 }
-@media(max-width:760px) and (max-height:700px) and (orientation:portrait){.mesa{--R:min(162vw,calc((var(--hh) - 274px)/.68));top:274px}}
+@media(max-width:760px) and (max-height:700px) and (orientation:portrait){.mesa{--R:min(162vw,calc((var(--hh) - 274px)/.68));top:274px}.s2 i:nth-child(1){--x:6%;--y:39%;--w:48px}.s2 i:nth-child(2){--x:81%;--y:39%;--w:42px}.s2 i:nth-child(4){--y:14%;--w:38px}.s2 i:nth-child(5){--x:24%;--y:81%;--w:40px}.s2 i:nth-child(6){--x:64%;--y:79%;--w:42px}.s2 i:nth-child(7){--y:14%;--w:32px}}
 /* móvil tumbado */
 @media(orientation:landscape) and (max-height:500px){
  .pista{--hh:max(100vh,320px);--hh:max(100svh,320px)}
  .copy,.copy.center{left:5vw;right:auto;width:42vw;top:calc(50% + 22px);transform:translateY(-50%);text-align:left}.copy h1,.copy h2{font-size:clamp(28px,4.8vw,42px);margin:4px 0 10px}.copy .txt{display:none}.kick{font-size:15px}
  .s1 .dish{top:calc(50% + 20px);bottom:auto;left:auto;right:5vw;height:calc(100% - 130px);transform:translateY(-50%)}
  .mesa{--R:min(49vw,calc(var(--hh)*1.1));top:calc(50% + 24px - var(--R)*.64)}.s2 h2 b{font-size:62px}.s2 h2 .lg{font-size:40px}
- .floats{display:none}.dots{bottom:4px}
+ .floats,.s2 .floats{display:none}.dots{bottom:4px}
 }
 @media(min-width:761px) and (max-width:1100px) and (orientation:portrait){.mesa{--R:50vw}}
