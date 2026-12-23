@@ -139,22 +139,22 @@ $('.cdots').innerHTML = INGREDIENTES.map(() => '<i></i>').join('');
 carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div class="it"><figure style="--c:${c}"><img src="img/${i}" alt="${n}" draggable="false" loading="lazy" decoding="async"></figure><h3>${n}</h3><p>${t}</p></div>`),
   k => $$('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)));
 
-/* portada */
-const hero = $('.hero'), slides = $$('.slide'), dots = $('.dots'); let act = 0, reloj;
+/* portada: se queda fija y va pasando al bajar. Hamburguesa, empanadas, y cada empanada cae en la tabla */
+const pista = $('.pista'), hero = $('.hero'), slides = $$('.slide'), dots = $('.dots'), PASOS = [.4, .75, 1.1, 1.45]; let act = -1, paso = -1;
 slides.forEach((s, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Destacado ' + (i + 1)); b.onclick = () => ir(i); dots.append(b); });
-function ir(i) {
-  act = (i + slides.length) % slides.length;
-  slides.forEach((s, j) => s.classList.toggle('active', j === act));
-  [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === act));
-  arranca();
+const ir = i => scrollTo({ top: i > 0 ? pista.offsetTop + hero.offsetHeight * PASOS[1] + 4 : 0 });
+function portada() {
+  const n = PASOS.filter(k => scrollY - pista.offsetTop >= hero.offsetHeight * k).length;
+  if (n === paso) return; paso = n;
+  $$('.em', hero).forEach((e, i) => e.classList.toggle('on', n > i + 1));
+  const s = n ? 1 : 0; if (s === act) return; act = s;
+  slides.forEach((x, j) => { x.classList.toggle('active', j === s); x.classList.toggle('pasada', j < s); x.inert = j !== s; });
+  [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === s));
 }
-function arranca() { clearTimeout(reloj); if (!quieto) reloj = setTimeout(() => document.hidden || document.documentElement.classList.contains('cargando') || scrollY > hero.offsetHeight || hero.contains(document.activeElement) ? arranca() : ir(act + 1), 5200); }
-ir(0);
-addEventListener('cargada', arranca);
+portada();
 let hx = null, hy = 0;
-hero.addEventListener('pointerdown', e => { hx = e.clientX; hy = e.clientY; });
-addEventListener('pointerup', e => { if (hx != null && Math.abs(e.clientX - hx) > 60) ir(act + (e.clientX < hx ? 1 : -1)); hx = null; });
-hero.addEventListener('touchend', e => { const { clientX: x, clientY: y } = e.changedTouches[0]; if (hx != null && Math.abs(x - hx) > 60 && Math.abs(x - hx) > Math.abs(y - hy) * 1.5) ir(act + (x < hx ? 1 : -1)); hx = null; });
+hero.addEventListener('touchstart', e => { hx = e.touches[0].clientX; hy = e.touches[0].clientY; }, { passive: true });
+hero.addEventListener('touchend', e => { const { clientX: x, clientY: y } = e.changedTouches[0]; if (hx != null && Math.abs(x - hx) > 60 && Math.abs(x - hx) > Math.abs(y - hy) * 1.5) ir(x < hx ? 1 : 0); hx = null; });
 hero.addEventListener('dragstart', e => e.preventDefault());
 if (!quieto) hero.addEventListener('mousemove', e => {
   hero.style.setProperty('--mx', (e.clientX / innerWidth - .5) * -2); hero.style.setProperty('--my', (e.clientY / innerHeight - .5) * -2);
@@ -165,7 +165,7 @@ const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting
 $$('.rv').forEach(e => io.observe(e));
 const cab0 = $('.top'), sube = $('.up'); let toca = 0;
 function mueve() {
-  toca = 0;
+  toca = 0; portada();
   cab0.classList.toggle('solid', scrollY > 60); sube.classList.toggle('on', scrollY > 700);
 }
 const alScroll = () => { toca ||= requestAnimationFrame(mueve); };
