@@ -318,3 +318,4 @@ a[data-a-cuenta]{display:none}
 }
 @media(min-width:761px) and (max-width:1100px) and (orientation:portrait){.mesa{--R:50vw}}
 .dots button{filter:drop-shadow(0 0 2px #000c)}
+@media(max-width:760px) and (orientation:portrait){.s1 .floats i:nth-child(1){left:3%;top:36%}}
