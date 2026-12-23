@@ -143,22 +143,18 @@ carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div 
 const pista = $('.pista'), hero = $('.hero'), slides = $$('.slide'), dots = $('.dots'), rueda = $('.rueda');
 const EMPS = [['emp-pollo', 'Empanada de pollo'], ['emp-carne', 'Empanada de carne'], ['emp-jyq', 'Empanada de jamón y queso']];
 /* dónde para cada cosa, en pantallas bajadas: hamburguesa, pollo, carne, jamón y queso */
-const PARADAS = [0, .62, 1.32, 2.02], deMovil = matchMedia('(max-width:760px) and (orientation:portrait)');
+const PARADAS = [0, .62, 1.32, 2.02];
 /* seis platos: los tres sabores dos veces para que la tabla esté siempre llena. La tabla gira y los platos la siguen sin torcerse */
 $('.platos').innerHTML = Array.from({ length: 6 }, (_, k) => `<img class="pl" src="img/${EMPS[k % 3][0].replace('emp', 'plato')}.webp" width="720" height="600" alt="${k > 2 ? '' : EMPS[k][1]}">`).join('');
 const platos = $$('.pl');
-/* trozos del relleno que vuelan alrededor de cada plato; el sitio de cada uno está en styles.css */
-$('.s2 .floats').innerHTML = [['pollo-1', 'pollo-3', 'perejil', 'pollo-2', 'pollo-1', 'pollo-2', 'pollo-3'], ['carne-2', 'carne-1', 'perejil', 'carne-3', 'carne-1', 'carne-2', 'carne-3'], ['queso-1', 'jamon-1', 'perejil', 'jamon-2', 'queso-2', 'jamon-1', 'queso-1']]
-  .map(l => `<div>${l.map(n => `<i><img src="img/${n === 'perejil' ? 'i' : 'v'}-${n}.webp" alt=""></i>`).join('')}</div>`).join('');
 let act = -1, sabor = -1, giro = -1.1, meta = 0, rafG = 0, tG = 0;
 PARADAS.forEach((_, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', i ? EMPS[i - 1][1] : 'Hamburguesa'); b.onclick = () => ir(i); dots.append(b); });
 const ir = i => scrollTo({ top: i > 0 ? pista.offsetTop + hero.offsetHeight * PARADAS[Math.min(i, 3)] : 0 });
 const tramo = (a, z, v) => { const t = Math.min(Math.max((v - a) / (z - a), 0), 1); return t * t * (3 - 2 * t); };
 const gira = () => {
-  const m = deMovil.matches ? -1 : 1;
-  rueda.style.transform = `scaleY(.64) rotate(${60 * m * giro}deg)`;
+  rueda.style.transform = `scaleY(.64) rotate(${60 * giro}deg)`;
   platos.forEach((e, k) => {
-    const a = ((m < 0 ? -90 : 180) + 60 * m * (giro - k)) * Math.PI / 180, y = Math.sin(a);
+    const a = (180 + 60 * (giro - k)) * Math.PI / 180, y = Math.sin(a);
     e.style.transform = `translate(${(-50.5 + 92 * Math.cos(a)).toFixed(2)}%,${(-56.2 + 70.6 * y).toFixed(2)}%)`;
     const z = Math.round(y * 4) + 5; if (e.z !== z) e.style.zIndex = e.z = z;
   });
@@ -179,7 +175,7 @@ function portada() {
   slides.forEach((x, j) => { x.classList.toggle('active', j === s); x.classList.toggle('pasada', j < s); x.inert = j !== s; });
   [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === p));
 }
-portada(); gira(); deMovil.addEventListener('change', gira);
+portada(); gira();
 /* también se pasa deslizando hacia un lado, con el dedo o con el ratón */
 let hx = null, hy = 0;
 const suelta = (x, y) => { if (hx != null && Math.abs(x - hx) > 50 && Math.abs(x - hx) > Math.abs(y - hy) * 1.5) ir(Math.max(act + (x < hx ? 1 : -1), 0)); hx = null; };
