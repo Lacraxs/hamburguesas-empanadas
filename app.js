@@ -25,6 +25,9 @@ const INGREDIENTES = [
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* al abrir una ventana el foco va a la ventana y no a la X, para que no salga el recuadro amarillo */
+const abreVentana = HTMLDialogElement.prototype.showModal;
+HTMLDialogElement.prototype.showModal = function () { abreVentana.call(this); if (document.activeElement?.matches('.equis')) { this.tabIndex = -1; this.focus({ preventScroll: true }); } };
 const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 const eurc = n => Number.isInteger(n) ? n + ' €' : eur(n);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -133,7 +136,7 @@ function pintaCarta() {
 }
 pintaCarta();
 $('.cdots').innerHTML = INGREDIENTES.map(() => '<i></i>').join('');
-carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div class="it"><figure style="--c:${c}"><img src="img/${i}" alt="${n}" draggable="false"></figure><h3>${n}</h3><p>${t}</p></div>`),
+carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div class="it"><figure style="--c:${c}"><img src="img/${i}" alt="${n}" draggable="false" loading="lazy" decoding="async"></figure><h3>${n}</h3><p>${t}</p></div>`),
   k => $$('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)));
 
 /* portada */
@@ -188,7 +191,7 @@ function pintaPedido() {
   const l = PLATOS.filter(p => pedido[p.id] > 0);
   $('[data-count]').textContent = l.reduce((s, p) => s + pedido[p.id], 0);
   pon($('.cart-l'), l.length ? l.map(p => `<div class="row">${mini(p)}<div><h3>${esc(p.nombre)}</h3><small>${precio(p)}</small></div>
-    <div class="qty"><button data-q="${esc(p.id)}" data-n="-1" aria-label="Quitar ${esc(p.nombre)}">−</button><b>${pedido[p.id]}</b><button data-q="${esc(p.id)}" data-n="1" aria-label="Sumar ${esc(p.nombre)}">+</button></div></div>`).join('') : '<p>Todavía no has añadido nada. Elige algo de la carta.</p>');
+    <div class="qty"><button data-q="${esc(p.id)}" data-n="-1" aria-label="Quitar ${esc(p.nombre)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/></svg></button><b>${pedido[p.id]}</b><button data-q="${esc(p.id)}" data-n="1" aria-label="Sumar ${esc(p.nombre)}">${MAS}</button></div></div>`).join('') : '<p>Todavía no has añadido nada. Elige algo de la carta.</p>');
   $('[data-send]').textContent = !abierto ? 'Pedidos cerrados ahora' : 'Hacer pedido';
   $('.total').textContent = !l.length ? '' : l.some(p => p.precio == null) ? 'Total: pendiente de precios' : 'Total: ' + eur(l.reduce((s, p) => s + p.precio * pedido[p.id], 0));
   $('[data-send]').disabled = !l.length || !abierto; $('.cart-f .msg').textContent = '';

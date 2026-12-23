@@ -24,6 +24,8 @@
 <link rel="apple-touch-icon" href="img/icono-180.png">
 <link rel="preload" href="fuentes/condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fuentes/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/menu.webp" as="image" fetchpriority="high">
+<link rel="preload" href="img/fondo-azul.webp" as="image">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="panel.css">
 </head>
@@ -42,7 +44,7 @@
 (() => {
   /* la barra avanza con la animación y espera al 90 % hasta que la web está cargada (máximo 7 s) */
   const c = document.querySelector('.cg'), i = c.querySelector('i'), h = document.documentElement;
-  const calma = matchMedia('(prefers-reduced-motion:reduce)').matches, dura = calma ? 900 : 2500, t0 = performance.now();
+  const calma = matchMedia('(prefers-reduced-motion:reduce)').matches, dura = calma ? 700 : 2100, t0 = performance.now();
   let lista = document.readyState === 'complete', v = 0;
   /* al abrir se empieza siempre arriba, aunque el móvil recuerde por dónde iba o quede un #apartado en la dirección */
   const arriba = () => { if (scrollY) scrollTo({ top: 0, behavior: 'instant' }); };
@@ -54,7 +56,7 @@
     v = Math.max(v, Math.min(t / dura, ok ? 1 : .9)); i.style.transform = `scaleX(${v})`;
     if (v < 1) return;
     clearInterval(paso);
-    setTimeout(() => { c.classList.add('fuera'); setTimeout(() => { h.classList.remove('cargando'); dispatchEvent(new Event('cargada')); }, calma ? 0 : 380); setTimeout(() => { arriba(); clearInterval(fijo); c.remove(); }, calma ? 60 : 1000); }, 180);
+    setTimeout(() => { c.classList.add('fuera'); setTimeout(() => { h.classList.remove('cargando'); dispatchEvent(new Event('cargada')); }, calma ? 0 : 260); setTimeout(() => { arriba(); clearInterval(fijo); c.remove(); }, calma ? 60 : 860); }, 60);
   }, 40);
 })();
 </script>
@@ -178,25 +180,25 @@
   <p class="wrap copy-r">© <span data-ano>2026</span> Man.hu. Todos los derechos reservados.</p>
 </footer>
 
-<a class="up" href="#inicio" aria-label="Volver arriba">↑</a>
+<a class="up" href="#inicio" aria-label="Volver arriba"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17V3M4 9l6-6 6 6"/></svg></a>
 <div class="toast" role="status"></div>
 
 <dialog class="cart" aria-label="Tu pedido">
-  <div class="cart-h"><h2>Tu pedido</h2><button data-close-cart aria-label="Cerrar">×</button></div>
+  <div class="cart-h"><h2>Tu pedido</h2><button class="equis" data-close-cart aria-label="Cerrar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button></div>
   <div class="cart-b"><div class="cart-l"></div>
 </div>
   <div class="cart-f"><p class="total"></p><button class="btn green" data-send>Hacer pedido</button><p class="msg" role="status"></p></div>
 </dialog>
 <!-- NOVEDADES -->
 <dialog class="cart nov" aria-label="Novedades">
-  <div class="cart-h"><h2>Novedades</h2><button data-nov-cierra aria-label="Cerrar">×</button></div>
+  <div class="cart-h"><h2>Novedades</h2><button class="equis" data-nov-cierra aria-label="Cerrar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button></div>
   <div class="cart-b"><div class="cart-l nov-l"></div></div>
 </dialog>
 <!-- FINALIZAR PEDIDO -->
 <dialog class="pago" aria-label="Finalizar pedido">
   <form id="pago-f" novalidate>
     <div class="pg-izq">
-      <header><ol class="pg-pasos"><li><i>1</i>Tus datos</li><li><i>2</i>Pago</li><li><i>3</i>Listo</li></ol><button type="button" class="pg-x" data-pg-cierra aria-label="Cerrar">×</button></header>
+      <header><ol class="pg-pasos"><li><i>1</i>Tus datos</li><li><i>2</i>Pago</li><li><i>3</i>Listo</li></ol><button class="equis" type="button" data-pg-cierra aria-label="Cerrar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button></header>
       <div class="pg-cuerpo">
         <section data-paso-n="1">
           <div class="pg-casa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><p><b>Te lo llevamos a casa</b>Dinos dónde y nos encargamos de todo.</p></div>
@@ -232,7 +234,7 @@
 </dialog>
 
 <!-- TEXTOS LEGALES Y COOKIES -->
-<dialog class="legal" aria-label="Información legal"><button class="lg-x" data-lg-cierra aria-label="Cerrar">×</button><div class="lg-c"></div></dialog>
+<dialog class="legal" aria-label="Información legal"><div class="lg-h"><h2></h2><button class="equis" data-lg-cierra aria-label="Cerrar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button></div><div class="lg-c"></div></dialog>
 <section class="galleta" aria-label="Aviso de cookies" hidden></section>
 
 <div id="panel" hidden></div>

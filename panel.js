@@ -199,7 +199,7 @@ addEventListener('hashchange', ruta);
 
 /* ---------- ventanas ---------- */
 const abre = h => { hoja.innerHTML = `<div class="pn-hc">${h}</div>`; if (!hoja.open) hoja.showModal(); hoja.scrollTop = 0; };
-const hcab = t => `<header><h2>${t}</h2><button data-a="cierra" aria-label="Cerrar">×</button></header>`;
+const hcab = t => `<header><h2>${t}</h2><button class="equis" data-a="cierra" aria-label="Cerrar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button></header>`;
 const err = t => { const e = $('.pn-err', hoja); if (e) e.textContent = t; };
 function verPedido(c) {
   const o = buscaP(c); if (!o) return hoja.close(); const s = enMarcha(o);
@@ -340,7 +340,7 @@ function pintaSesion() {
 }
 const ponSesion = m => { sesion = m; try { m ? localStorage.setItem('mh-sesion', m) : localStorage.removeItem('mh-sesion'); } catch {} pintaSesion(); };
 function verCuenta(modo) {
-  const top = '<div class="ct-top"><img src="img/logo-carga.webp" alt="Man.hu" width="1000" height="373"><button data-ct="cierra" aria-label="Cerrar">×</button></div>';
+  const top = '<div class="ct-top"><img src="img/logo-carga.webp" alt="Man.hu" width="1000" height="373"><button class="equis" data-ct="cierra" aria-label="Cerrar"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button></div>';
   if (sesion) {
     const L = Object.entries(datos[yo]?.p || {}).filter(([, o]) => o?.t).map(([c, o]) => ({ ...o, c })).sort((a, b) => b.t - a.t).slice(0, 8);
     ct.innerHTML = top + `<div class="ct-c"><h2>Hola, ${esc(cuentaD.nombre)}</h2><p>${esc(sesion)}</p><div><h3>Mis pedidos</h3>${L.map(o => `<div class="ct-p"><span>${esc(o.items.map(i => `${i.q} x ${i.n}`).join(', '))}<small>${esc(o.c)} · ${dia(o.t)} · ${eur(o.total)}</small></span><span>${est(o)}</span></div>`).join('') || '<p>Aquí verás tus pedidos y por dónde van.</p>'}</div>${puede() ? '<a class="btn yellow" href="#panel" data-ct="cierra">Ir al panel</a>' : ''}<button class="pg-link" data-ct="sal">Cerrar sesión</button></div>`;

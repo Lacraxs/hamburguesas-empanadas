@@ -55,7 +55,7 @@ else {
   };
   document.addEventListener('click', e => {
     const l = e.target.closest('[data-legal]'), g = e.target.closest('[data-galleta]');
-    if (l) { e.preventDefault(); $('.lg-c', caja).innerHTML = LEGAL[l.dataset.legal](); if (!caja.open) caja.showModal(); $('.lg-c', caja).scrollTop = 0; }
+    if (l) { e.preventDefault(); $('.lg-c', caja).innerHTML = LEGAL[l.dataset.legal](); const t = $('.lg-c h1', caja); $('.lg-h h2', caja).textContent = t.textContent; t.remove(); if (!caja.open) caja.showModal(); $('.lg-c', caja).scrollTop = 0; }
     if (g) { const v = g.dataset.galleta; if (v === 'cambia') { caja.close(); return pregunta(); } const antes = dicho(); elige(v); aviso.hidden = true; if (v === 'no' && antes === 'si') location.reload(); mide(); }
     if (e.target === caja || e.target.closest('[data-lg-cierra]')) caja.close();
   });
