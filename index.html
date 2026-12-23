@@ -6,10 +6,24 @@
 <meta name="theme-color" content="#121317">
 <title>Man.hu | Hamburguesas y empanadas</title>
 <meta name="claude:search" content="Web de un restaurante de hamburguesas y empanadas: portada con fotos, carta con pedido a domicilio. Al pedir se rellenan los datos de entrega y se elige efectivo, Bizum o transferencia. Incluye un panel para el dueño con pedidos, carta, clientes y ajustes. Diseño oscuro con acentos rojos y amarillos.">
-<meta name="description" content="Hamburguesa con nueve ingredientes y patatas fritas incluidas, y empanadas de pollo, carne, y jamón y queso.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap">
+<meta name="description" content="Hamburguesa completa con patatas fritas por 12 € y empanadas de pollo, carne, y jamón y queso a 4 €. Pide a domicilio en Man.hu y paga al recibir.">
+<link rel="canonical" href="https://lacraxs.github.io/hamburguesas-empanadas/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:site_name" content="Man.hu">
+<meta property="og:title" content="Man.hu | Hamburguesas y empanadas">
+<meta property="og:description" content="Hamburguesa completa con patatas por 12 € y empanadas a 4 €. A domicilio y pagas al recibir.">
+<meta property="og:url" content="https://lacraxs.github.io/hamburguesas-empanadas/">
+<meta property="og:image" content="https://lacraxs.github.io/hamburguesas-empanadas/img/vista-previa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hamburguesa completa con patatas fritas de Man.hu">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icono.svg" type="image/svg+xml">
+<link rel="icon" href="img/icono-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="img/icono-180.png">
+<link rel="preload" href="fuentes/condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fuentes/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="panel.css">
 </head>
@@ -107,8 +121,8 @@
 
 <!-- 2. PROMOS -->
 <section class="promos wrap">
-  <a class="promo p1 rv" href="#carta" data-ver="empanada"><div><h3>Empanadas<br>doradas</h3><p><span data-precio="empanada">4 € cada una</span></p><span class="btn white">Elegir sabor</span></div><img loading="lazy" decoding="async" width="760" height="760" src="img/empanadas.webp" alt=""></a>
-  <a class="promo p2 rv" href="#hamburguesa" style="--dl:.15s"><div><h3>Hamburguesa<br>completa</h3><p>Con patatas, <span data-precio="menu">12 €</span></p><span class="btn white">Verla</span></div><img loading="lazy" decoding="async" width="665" height="860" src="img/hamburguesa.webp" alt=""></a>
+  <a class="promo p1 rv" href="#carta" data-ver="empanada"><div><h3>Empanadas<br>doradas</h3><p><span data-precio="empanada">4 € cada una</span></p><span class="btn white">Elegir sabor</span></div><img loading="lazy" decoding="async" width="760" height="760" src="img/empanadas.webp" alt="Empanadas doradas"></a>
+  <a class="promo p2 rv" href="#hamburguesa" style="--dl:.15s"><div><h3>Hamburguesa<br>completa</h3><p>Con patatas, <span data-precio="menu">12 €</span></p><span class="btn white">Verla</span></div><img loading="lazy" decoding="async" width="665" height="860" src="img/hamburguesa.webp" alt="Hamburguesa completa"></a>
   <a class="btn green rv" href="#carta">Ver toda la carta</a>
 </section>
 
@@ -120,7 +134,7 @@
       <p>Tres carnes, huevo, chorizo y bacon. Encima, repollo y zanahoria rayados, maíz y un buen puñado de patatas pajitas. Con patatas fritas incluidas, por <span data-precio="menu">12 €</span>.</p>
       <button class="btn green" data-add="hamburguesa">Añadir al pedido</button>
     </div>
-    <div class="month-i"><img loading="lazy" decoding="async" width="1080" height="1080" src="img/mascota.webp" alt="Dibujo de una hamburguesa que camina con una empanada en la mano"></div>
+    <div class="month-i"><div class="masc"><img loading="lazy" decoding="async" width="972" height="926" src="img/mascota.webp" alt="Dibujo de una hamburguesa que camina con una empanada en la mano"></div></div>
   </div>
 </section>
 
@@ -131,22 +145,6 @@
     <button aria-pressed="true" data-f="todo">Todo</button><button aria-pressed="false" data-f="hamburguesa">Menú</button><button aria-pressed="false" data-f="empanada">Empanadas</button><button aria-pressed="false" data-f="otro" hidden>Otros</button>
   </div>
   <div class="cards" data-cards></div>
-</section>
-
-<!-- 8. REPARTO -->
-<section class="ship">
-  <div class="wrap ship-g">
-    <div class="ride"><span class="bub">¡Ya voy!</span><img loading="lazy" decoding="async" width="760" height="760" src="img/moto.webp" alt="Repartidor en una moto roja con una caja de Man.hu"><div class="road"></div></div>
-    <div class="rv">
-      <h2>¡Tu <em>hamburguesa</em><br>va de camino!</h2>
-      <p>Haz tu pedido desde la carta, envíanoslo y nosotros nos ponemos con ello.</p>
-      <ul>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Elige en la carta</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.5-4.5A8 8 0 1 1 9 18.6L4 20Z"/></svg>Envía el pedido</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/></svg>Y a disfrutar</li>
-      </ul>
-    </div>
-  </div>
 </section>
 
 <!-- 11. INGREDIENTES -->
@@ -163,7 +161,8 @@
   <div class="rv">
     <h2>Apúntate a las novedades</h2>
     <p>Escribe tu nombre y lo nuevo te saldrá arriba, en la campana.</p>
-    <form data-join><input name="nombre" required maxlength="60" placeholder="Escribe tu nombre" aria-label="Escribe tu nombre" autocomplete="name"><button class="btn green">Apuntarme</button><p class="msg" role="status"></p></form>
+    <form data-join><input name="nombre" required maxlength="60" placeholder="Escribe tu nombre" aria-label="Escribe tu nombre" autocomplete="name"><label class="trampa" aria-hidden="true">No rellenar<input name="web" tabindex="-1" autocomplete="off"></label><button class="btn green">Apuntarme</button><p class="msg" role="status"></p></form>
+    <p class="join-p">Solo guardamos tu nombre. <a href="privacidad.html" data-legal="privacidad">Privacidad</a></p>
   </div>
 </section>
 </main>
@@ -173,8 +172,10 @@
     <div><a class="logo" href="#inicio" data-logo></a><p class="tel" data-tel></p></div>
     <div><h3>Carta</h3><a href="#hamburguesa">Menú hamburguesa</a><a href="#carta" data-ver="empanada">Empanadas</a></div>
     <div><h3>La web</h3><a href="#inicio">Inicio</a><a href="#carta">Carta</a></div>
+    <div><h3>Legal</h3><a href="privacidad.html" data-legal="privacidad">Política de privacidad</a><a href="terminos.html" data-legal="terminos">Términos y condiciones</a><a href="cookies.html" data-legal="cookies">Cookies</a></div>
     <div hidden><h3>Horario</h3><p data-hours></p></div>
   </div>
+  <p class="wrap copy-r">© <span data-ano>2026</span> Man.hu. Todos los derechos reservados.</p>
 </footer>
 
 <a class="up" href="#inicio" aria-label="Volver arriba">↑</a>
@@ -218,9 +219,11 @@
           <p class="pg-sub">Aquí no se cobra nada. Pagas cuando te llegue el pedido.</p>
           <div class="pg-formas" role="radiogroup" aria-label="Forma de pago"></div>
           <div class="pg-conf" aria-live="polite" hidden></div>
+          <p class="pg-nota pg-acepta">Al pedir aceptas los <a href="terminos.html" data-legal="terminos">términos y condiciones</a> y la <a href="privacidad.html" data-legal="privacidad">política de privacidad</a>.</p>
         </section>
         <section data-paso-n="3" class="pg-fin" hidden></section>
       </div>
+      <label class="trampa" aria-hidden="true">No rellenar<input name="web" tabindex="-1" autocomplete="off"></label>
       <p class="pg-err" role="alert"></p>
       <footer class="pg-pie"><button type="button" class="pg-link" data-pg-atras>Volver al carrito</button><button class="btn red" data-pg-sigue>Elegir forma de pago</button></footer>
     </div>
@@ -228,8 +231,13 @@
   </form>
 </dialog>
 
+<!-- TEXTOS LEGALES Y COOKIES -->
+<dialog class="legal" aria-label="Información legal"><button class="lg-x" data-lg-cierra aria-label="Cerrar">×</button><div class="lg-c"></div></dialog>
+<section class="galleta" aria-label="Aviso de cookies" hidden></section>
+
 <div id="panel" hidden></div>
 <script src="app.js"></script>
+<script src="legal.js"></script>
 <script src="pedir.js"></script>
 <script src="panel.js"></script>
 </body>

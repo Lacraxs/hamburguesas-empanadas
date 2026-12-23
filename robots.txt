@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /servidor/
+
+Sitemap: https://lacraxs.github.io/hamburguesas-empanadas/sitemap.xml

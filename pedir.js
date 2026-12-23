@@ -43,7 +43,7 @@ function armaPedido() {
 const listaP = o => `<ul class="pg-lis">${o.items.map(i => { const p = PLATOS.find(p => p.id === i.id); return `<li>${p ? mini(p) : ''}<span><b>${i.q} x ${esc(i.n)}</b><small>${eur(i.e)} por unidad</small></span><b>${eur(i.q * i.e)}</b></li>`; }).join('')}<li><b>Total</b><b>${eur(o.total)}</b></li></ul>`;
 function confirmar() {
   const caja = $('.pg-conf', form), si = paso === 2;
-  caja.hidden = !si; $('[data-pg-sigue]', pg).textContent = paso === 1 ? 'Elegir forma de pago' : 'Continuar';
+  caja.hidden = !si; $('[data-pg-sigue]', pg).textContent = paso === 1 ? 'Elegir forma de pago' : 'Pedir y pagar al recibir';
   if (!si) return; const o = armaPedido();
   caja.innerHTML = `<h3>${CASA}Te lo llevamos a casa</h3><dl class="pg-datos">${filasHtml([['Nombre', o.nombre], ['Teléfono', o.tel], ...filasDir(o.partes), ['Nota', o.nota]])}</dl>${listaP(o)}${o.pago ? `<div class="pg-elige">${logoPago(o.pago)}<p>${comoPagar(o)}</p></div>` : '<p class="pg-nota">Elige arriba cómo quieres pagar.</p>'}`;
 }
@@ -93,7 +93,7 @@ async function confirma() {
   P_enviando = b.disabled = false;
 }
 form.onsubmit = e => {
-  e.preventDefault(); if (P_enviando) return;
+  e.preventDefault(); if (P_enviando || form.elements.web.value) return; /* casilla trampa: solo la rellenan los robots */
   if (paso === 2) {
     if (!datosF().pago) return err('Elige cómo quieres pagar.');
     return enviaPedido || NEGOCIO.whatsapp ? confirma() : err('Aún no se puede enviar: falta poner el número de WhatsApp del local.');

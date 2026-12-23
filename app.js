@@ -57,7 +57,7 @@ const boton = (p, cls, t) => sePide(p) ? `<button class="${cls}" data-add="${esc
 function carta(entra) {
   const c = $('[data-cards]'); c.classList.toggle('entra', !!entra);
   pon(c, PLATOS.filter(p => filtro === 'todo' || p.tipo === filtro).map((p, i) => `
-    <article class="card" style="animation-delay:${i * .07}s"><div class="cf"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt=""></div>
+    <article class="card" style="animation-delay:${i * .07}s"><div class="cf"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt="${esc(p.nombre)}"></div>
     <h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></article>`).join(''));
 }
 $$('.tabs button').forEach(b => b.onclick = () => {
@@ -70,7 +70,7 @@ const vistas = () => { try { return JSON.parse(localStorage.getItem('novVistas')
 function pintaNov() {
   const l = nuevos(), v = vistas(), n = l.filter(p => !v.includes(p.id)).length, b = $('[data-nov] b'); let quien = ''; try { quien = localStorage.getItem('novNombre') || ''; } catch {}
   b.hidden = !n; b.textContent = n; $('[data-nov]').setAttribute('aria-label', n ? `Novedades, ${n} sin ver` : 'Novedades');
-  pon($('.nov-l'), (quien ? `<p class="nov-h">Hola, ${esc(quien)}. Esto es lo nuevo:</p>` : '') + (l.map(p => `<article class="nv"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt=""><div><h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></div></article>`).join('') || '<p>Todavía no hay productos nuevos. Cuando añadamos algo a la carta, te saldrá aquí.</p>'));
+  pon($('.nov-l'), (quien ? `<p class="nov-h">Hola, ${esc(quien)}. Esto es lo nuevo:</p>` : '') + (l.map(p => `<article class="nv"><img class="${p.foto ? 'ph' : ''}" src="${foto(p)}" alt="${esc(p.nombre)}"><div><h3>${esc(p.nombre)}</h3><p>${esc(p.txt)}</p><footer><span class="price">${precio(p)}</span>${boton(p, 'add', MAS)}</footer></div></article>`).join('') || '<p>Todavía no hay productos nuevos. Cuando añadamos algo a la carta, te saldrá aquí.</p>'));
 }
 $('[data-nov]').onclick = () => { try { localStorage.setItem('novVistas', JSON.stringify(nuevos().map(p => p.id))); } catch {} pintaNov(); nov.showModal(); };
 nov.onclick = e => { if (e.target === nov || e.target.closest('[data-nov-cierra],[data-add]')) setTimeout(() => nov.close()); };
@@ -133,7 +133,7 @@ function pintaCarta() {
 }
 pintaCarta();
 $('.cdots').innerHTML = INGREDIENTES.map(() => '<i></i>').join('');
-carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div class="it"><figure style="--c:${c}"><img src="img/${i}" alt="" draggable="false"></figure><h3>${n}</h3><p>${t}</p></div>`),
+carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div class="it"><figure style="--c:${c}"><img src="img/${i}" alt="${n}" draggable="false"></figure><h3>${n}</h3><p>${t}</p></div>`),
   k => $$('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)));
 
 /* portada */
@@ -160,20 +160,15 @@ if (!quieto) hero.addEventListener('mousemove', e => {
 /* aparición y movimiento con el scroll */
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
 $$('.rv').forEach(e => io.observe(e));
-const ride = $('.ride'), ship = $('.ship');
 const cab0 = $('.top'), sube = $('.up'); let toca = 0;
 function mueve() {
   toca = 0;
-  /* primero se mide todo y después se escribe: así el navegador no recalcula dos veces */
-  const y = scrollY, H = innerHeight, a = ship.getBoundingClientRect(), k = Math.min(Math.max((H - a.top) / (H * .75), 0), 1);
-  cab0.classList.toggle('solid', y > 60); sube.classList.toggle('on', y > 700);
-  if (quieto) return ride.style.transform = 'none';
-  if (a.top < H * 1.3 && a.bottom > -H) ride.style.transform = `translate3d(${(1 - k) ** 2 * 60}vw,0,0)`;
+  cab0.classList.toggle('solid', scrollY > 60); sube.classList.toggle('on', scrollY > 700);
 }
 const alScroll = () => { toca ||= requestAnimationFrame(mueve); };
 /* lo que no se ve en pantalla no gasta batería: sus animaciones se paran */
 const vivo = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('lejos', !e.isIntersecting)), { rootMargin: '120px' });
-$$('.hero,.month,.ship,.join').forEach(e => vivo.observe(e));
+$$('.hero,.month,.join').forEach(e => vivo.observe(e));
 /* con la web ya abierta se van bajando las fotos de abajo, para que estén listas al llegar */
 addEventListener('load', () => setTimeout(() => $$('img[loading=lazy]').forEach(i => i.loading = 'eager'), 1200));
 addEventListener('scroll', alScroll, { passive: true }); addEventListener('resize', alScroll); alScroll();
@@ -217,7 +212,7 @@ $('[data-send]').onclick = () => abrePago();
 /* los enlaces de empanadas abren la carta ya filtrada; los demás la enseñan entera */
 $$('a[href="#carta"]').forEach(a => a.addEventListener('click', () => $(`.tabs [data-f=${a.dataset.ver || 'todo'}]`).click()));
 $('[data-join]').onsubmit = async e => {
-  e.preventDefault(); const n = String(new FormData(e.target).get('nombre')).trim().slice(0, 60), m = $('.msg', e.target), b = $('button', e.target); if (!n) return;
+  e.preventDefault(); const n = String(new FormData(e.target).get('nombre')).trim().slice(0, 60), m = $('.msg', e.target), b = $('button', e.target); if (!n || e.target.elements.web.value) return;
   b.disabled = true;
   try { if (apunta) await apunta(n); try { localStorage.setItem('novNombre', n); } catch {} e.target.reset(); m.textContent = `¡Listo, ${n}! Lo nuevo te saldrá arriba, en la campana.`; pintaNov(); }
   catch { m.textContent = 'No se ha podido guardar. Prueba otra vez.'; }
