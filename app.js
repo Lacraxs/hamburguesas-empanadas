@@ -161,7 +161,7 @@ if (!quieto) hero.addEventListener('mousemove', e => {
 });
 
 /* aparición y movimiento con el scroll */
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px 22% 0px' }); /* un poco antes de llegar, para que nunca se vea el hueco vacío */
 $$('.rv').forEach(e => io.observe(e));
 const cab0 = $('.top'), sube = $('.up'); let toca = 0;
 function mueve() {
@@ -173,7 +173,7 @@ const alScroll = () => { toca ||= requestAnimationFrame(mueve); };
 const vivo = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('lejos', !e.isIntersecting)), { rootMargin: '120px' });
 $$('.hero,.month,.join').forEach(e => vivo.observe(e));
 /* con la web ya abierta se van bajando las fotos de abajo, para que estén listas al llegar */
-addEventListener('load', () => setTimeout(() => $$('img[loading=lazy]').forEach(i => i.loading = 'eager'), 1200));
+addEventListener('load', () => setTimeout(() => $$('img[loading=lazy]').forEach(i => i.loading = 'eager'), 200));
 addEventListener('scroll', alScroll, { passive: true }); addEventListener('resize', alScroll); alScroll();
 
 /* menú móvil */

@@ -28,7 +28,7 @@ dialog:focus{outline:0}
 @media(hover:hover){.btn:hover{transform:translateY(-3px);filter:brightness(1.1)}}.btn:active,.add:active{transform:scale(.95)}
 .red{background:var(--red)}.green{background:var(--green)}.white{background:#fff;color:var(--ink)}.yellow{background:var(--yel);color:var(--ink)}
 .sm{min-height:42px;padding:0 18px;font-size:15px}
-.rv{opacity:0;transform:translateY(46px);transition:opacity .8s var(--ease) var(--dl,0s),transform .8s var(--ease) var(--dl,0s)}
+.rv{opacity:0;transform:translateY(28px);transition:opacity .5s var(--ease) var(--dl,0s),transform .6s var(--ease) var(--dl,0s)}
 .rv.in{opacity:1;transform:none}
 
 /* cabecera */
@@ -223,8 +223,6 @@ a[data-a-cuenta]{display:none}
 @media(max-width:1000px){
  .menu-btn{display:block}.top{grid-template-columns:44px 1fr auto}.top .logo{justify-self:center}
  .top nav{position:fixed;inset:0;z-index:-1;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:#121317;font-size:36px;visibility:hidden;opacity:0;transition:.3s}.top nav.open{visibility:visible;opacity:1}
- .month-c{grid-template-columns:minmax(0,1fr);background:var(--ink)}
- .month-t{padding:38px 26px 10px}.month-t h2{font-size:clamp(38px,14.2vw,84px)}.month-t p{max-width:520px}.masc{width:min(94%,430px)}.month-i{padding:84px 16px 38px;background:linear-gradient(rgb(23 24 28/1) calc(0px + 150px*0),rgb(23 24 28/0.94) calc(0px + 150px*0.15),rgb(23 24 28/0.8) calc(0px + 150px*0.3),rgb(23 24 28/0.58) calc(0px + 150px*0.46),rgb(23 24 28/0.34) calc(0px + 150px*0.63),rgb(23 24 28/0.14) calc(0px + 150px*0.8),rgb(23 24 28/0.04) calc(0px + 150px*0.91),rgb(23 24 28/0) calc(0px + 150px*1)),radial-gradient(circle at 50% 56%,#eba23a,#db8824 70%)}
 }
 @media(max-width:760px){
  body{font-size:16px}.top .btn:not(.panel-btn),.up{display:none}.panel-btn{padding:0 12px}.top .logo img,.top.solid .logo img{height:50px}
@@ -239,7 +237,7 @@ a[data-a-cuenta]{display:none}
  .floats i{scale:.62;z-index:1}.floats i:nth-child(3){display:none}.s1 .floats i:nth-child(6){left:84%;top:47%}.dots{bottom:20px}
  .menu{padding:64px 0}
  .cards{grid-template-columns:1fr 1fr;gap:10px}.card{padding:12px}.cf{height:140px;margin:-4px -4px 12px}.card img{padding:11px 10px 19px}.card h3{font-size:19px}.price{font-size:16px}
- .jl,.jr{bottom:12px;width:105px}.join{padding:110px 20px 150px}
+ .jl,.jr{bottom:12px;width:105px}.join{padding:110px 20px 190px}
  .foot{grid-template-columns:1fr 1fr}.foot>div:first-child{grid-column:1/-1}
 }
 /* pantalla de carga: la hamburguesa se monta capa a capa */
@@ -283,3 +281,11 @@ a[data-a-cuenta]{display:none}
 @media(max-width:760px){.legal{width:100%;height:100dvh;max-height:none;border-radius:0}.pg-pie .btn{font-size:16px}}
 /* subir */
 .up svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+/* la hamburguesa de la casa en el móvil: igual que en el ordenador, en pequeño */
+@media(max-width:760px){
+ .month{width:auto;margin-inline:12px;padding-top:44px}.month-c{grid-template-columns:minmax(0,1fr) minmax(0,.98fr)}
+ .month-t{padding:clamp(18px,5.6vw,40px) 0 clamp(18px,5.6vw,40px) clamp(14px,4.4vw,36px);position:relative;z-index:1}
+ .month-t h2{font-size:clamp(25px,8.3vw,60px)}.month-t p{margin:6px clamp(10px,4.4vw,34px) 14px 0;font-size:clamp(12.5px,3.3vw,17px);line-height:1.42}
+ .month-p{gap:clamp(8px,2.6vw,20px);flex-wrap:nowrap}.month-e{font-size:clamp(23px,7.4vw,46px)}.month-p .btn{flex:none;min-height:44px;padding:0 clamp(9px,2.9vw,24px);font-size:clamp(12.5px,3.5vw,17px);letter-spacing:0}
+ .month-i{padding:14px 14px 18px 0}.masc{width:104%;margin-left:-4%}
+}
