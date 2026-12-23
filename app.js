@@ -156,7 +156,7 @@ const gira = () => {
   rueda.style.transform = `scaleY(.64) rotate(${60 * m * giro}deg)`;
   platos.forEach((e, k) => {
     const a = ((m < 0 ? -90 : 180) + 60 * m * (giro - k)) * Math.PI / 180, y = Math.sin(a);
-    e.style.transform = `translate(${(-50 + 96.5 * Math.cos(a)).toFixed(2)}%,${(-55 + 74.1 * y).toFixed(2)}%)`;
+    e.style.transform = `translate(${(-50.5 + 92 * Math.cos(a)).toFixed(2)}%,${(-56.2 + 70.6 * y).toFixed(2)}%)`;
     const z = Math.round(y * 4) + 5; if (e.z !== z) e.style.zIndex = e.z = z;
   });
 };

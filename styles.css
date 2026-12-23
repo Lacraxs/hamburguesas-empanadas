@@ -77,9 +77,9 @@ dialog:focus{outline:0}
 .active .dish>img{animation:dish .95s .35s var(--ease) both}
 @keyframes dish{from{opacity:0;transform:translateX(150px) scale(.88)}to{opacity:1;transform:none}}
 /* tabla redonda de madera pegada a la derecha: gira al bajar */
-.mesa{--R:min(56vw,calc(var(--hh)*.92),900px);position:absolute;z-index:2;width:calc(var(--R)*2);height:calc(var(--R)*1.28);left:calc(100% - var(--R)*.82);top:calc(50% + 16px - var(--R)*.64);border-radius:50%;box-shadow:0 14px 0 -1px #5d3417,0 16px 0 #1c0e06,-6px 24px 26px #000b;user-select:none}
-.rueda{position:absolute;left:0;top:50%;width:100%;aspect-ratio:1;margin-top:-50%;border-radius:50%;background:url(img/tabla-madera.webp) center/100%;will-change:transform}
-.s2 .bg{transform:none;transition:none}.platos{position:absolute;inset:0;isolation:isolate}.pl{position:absolute;left:50%;top:50%;width:32.6%;height:auto;will-change:transform}
+.mesa{--R:min(58vw,calc(var(--hh)*.98),960px);position:absolute;z-index:2;width:calc(var(--R)*2);height:calc(var(--R)*1.28);left:calc(100% - var(--R)*.86);top:calc(50% + 16px - var(--R)*.64);border-radius:50%;box-shadow:-6px 22px 26px #000b;user-select:none}
+.rueda{position:absolute;left:5.96%;top:49.1%;width:87.2%;aspect-ratio:1;margin-top:-43.6%;border-radius:50%;background:url(img/bandeja-fondo.webp) center/100%;will-change:transform}.borde{position:absolute;inset:0;width:100%;height:100%}
+.s2 .bg{transform:none;transition:none}.platos{position:absolute;inset:0;isolation:isolate}.pl{position:absolute;left:50%;top:50%;width:30.4%;height:auto;will-change:transform}
 .active .mesa{animation:mesa .9s .1s var(--ease) both}@keyframes mesa{from{opacity:0;transform:translateX(26%)}to{opacity:1;transform:none}}
 /* nombre de cada empanada */
 .sab{display:grid}.sab>*{grid-area:1/1;opacity:0;transform:translateY(34px);transition:opacity .28s,transform .5s var(--ease)}.sab>.ya{transform:translateY(-34px)}.sab>.on{opacity:1;transform:none;transition-delay:.12s}
@@ -304,15 +304,16 @@ a[data-a-cuenta]{display:none}
 }
 @media(max-width:760px) and (max-height:700px){.copy{top:78px}.copy h1,.copy h2{font-size:clamp(34px,11vw,46px)}.txt{font-size:15px;line-height:1.4;margin-bottom:12px}.s1 .dish{height:calc(100% - 352px);bottom:44px}.s2 h2 b{font-size:58px}.s2 h2 .lg{font-size:44px}}
 @media(max-width:760px) and (orientation:portrait){
- .mesa{--R:min(150vw,calc((var(--hh) - 322px)/.72));left:calc(50% - var(--R));top:calc(322px + max(0px,(var(--hh) - 700px)*.35));box-shadow:0 0 0 1px #0008,0 -10px 50px 4px #000b}
+ .mesa{--R:min(162vw,calc((var(--hh) - 322px)/.68));left:calc(50% - var(--R));top:calc(322px + max(0px,(var(--hh) - 700px)*.35));box-shadow:0 0 0 1px #0008,0 -10px 50px 4px #000b}
  @keyframes mesa{from{opacity:0;transform:translateY(26%)}to{opacity:1;transform:none}}
 }
-@media(max-width:760px) and (max-height:700px) and (orientation:portrait){.mesa{--R:min(150vw,calc((var(--hh) - 274px)/.72));top:274px}}
+@media(max-width:760px) and (max-height:700px) and (orientation:portrait){.mesa{--R:min(162vw,calc((var(--hh) - 274px)/.68));top:274px}}
 /* móvil tumbado */
 @media(orientation:landscape) and (max-height:500px){
  .pista{--hh:max(100vh,320px);--hh:max(100svh,320px)}
  .copy,.copy.center{left:5vw;right:auto;width:42vw;top:calc(50% + 22px);transform:translateY(-50%);text-align:left}.copy h1,.copy h2{font-size:clamp(28px,4.8vw,42px);margin:4px 0 10px}.copy .txt{display:none}.kick{font-size:15px}
  .s1 .dish{top:calc(50% + 20px);bottom:auto;left:auto;right:5vw;height:calc(100% - 130px);transform:translateY(-50%)}
- .mesa{--R:min(46vw,calc(var(--hh)*1.05));top:calc(50% + 24px - var(--R)*.64)}.s2 h2 b{font-size:62px}.s2 h2 .lg{font-size:40px}
+ .mesa{--R:min(49vw,calc(var(--hh)*1.1));top:calc(50% + 24px - var(--R)*.64)}.s2 h2 b{font-size:62px}.s2 h2 .lg{font-size:40px}
  .floats{display:none}.dots{bottom:4px}
 }
+@media(min-width:761px) and (max-width:1100px) and (orientation:portrait){.mesa{--R:50vw}}
