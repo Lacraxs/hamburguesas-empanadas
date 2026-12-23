@@ -139,22 +139,50 @@ $('.cdots').innerHTML = INGREDIENTES.map(() => '<i></i>').join('');
 carrusel($('[data-car=ingredientes]'), INGREDIENTES.map(([n, i, t, c]) => `<div class="it"><figure style="--c:${c}"><img src="img/${i}" alt="${n}" draggable="false" loading="lazy" decoding="async"></figure><h3>${n}</h3><p>${t}</p></div>`),
   k => $$('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)));
 
-/* portada: se queda fija y va pasando al bajar. Hamburguesa, empanadas, y cada empanada cae en la tabla */
-const pista = $('.pista'), hero = $('.hero'), slides = $$('.slide'), dots = $('.dots'), PASOS = [.4, .75, 1.1, 1.45]; let act = -1, paso = -1;
-slides.forEach((s, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Destacado ' + (i + 1)); b.onclick = () => ir(i); dots.append(b); });
-const ir = i => scrollTo({ top: i > 0 ? pista.offsetTop + hero.offsetHeight * PASOS[1] + 4 : 0 });
-function portada() {
-  const n = PASOS.filter(k => scrollY - pista.offsetTop >= hero.offsetHeight * k).length;
-  if (n === paso) return; paso = n;
-  $$('.em', hero).forEach((e, i) => e.classList.toggle('on', n > i + 1));
-  const s = n ? 1 : 0; if (s === act) return; act = s;
-  slides.forEach((x, j) => { x.classList.toggle('active', j === s); x.classList.toggle('pasada', j < s); x.inert = j !== s; });
-  [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === s));
+/* portada: se queda fija y va pasando al bajar. Hamburguesa y, después, la tabla redonda que gira con las tres empanadas */
+const pista = $('.pista'), hero = $('.hero'), slides = $$('.slide'), dots = $('.dots'), rueda = $('.rueda');
+const EMPS = [['emp-pollo', 'Empanada de pollo'], ['emp-carne', 'Empanada de carne'], ['emp-jyq', 'Empanada de jamón y queso']];
+/* dónde para cada cosa, en pantallas bajadas: hamburguesa, pollo, carne, jamón y queso */
+const PARADAS = [0, .62, 1.32, 2.02], deMovil = matchMedia('(max-width:760px) and (orientation:portrait)');
+/* seis platos: los tres sabores dos veces para que la tabla esté siempre llena. La tabla gira y los platos la siguen sin torcerse */
+$('.platos').innerHTML = Array.from({ length: 6 }, (_, k) => `<img class="pl" src="img/${EMPS[k % 3][0].replace('emp', 'plato')}.webp" width="720" height="600" alt="${k > 2 ? '' : EMPS[k][1]}">`).join('');
+const platos = $$('.pl');
+let act = -1, sabor = -1, giro = -1.1, meta = 0, rafG = 0, tG = 0;
+PARADAS.forEach((_, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', i ? EMPS[i - 1][1] : 'Hamburguesa'); b.onclick = () => ir(i); dots.append(b); });
+const ir = i => scrollTo({ top: i > 0 ? pista.offsetTop + hero.offsetHeight * PARADAS[Math.min(i, 3)] : 0 });
+const tramo = (a, z, v) => { const t = Math.min(Math.max((v - a) / (z - a), 0), 1); return t * t * (3 - 2 * t); };
+const gira = () => {
+  const m = deMovil.matches ? -1 : 1;
+  rueda.style.transform = `scaleY(.64) rotate(${60 * m * giro}deg)`;
+  platos.forEach((e, k) => {
+    const a = ((m < 0 ? -90 : 180) + 60 * m * (giro - k)) * Math.PI / 180, y = Math.sin(a);
+    e.style.transform = `translate(${(-50 + 96.5 * Math.cos(a)).toFixed(2)}%,${(-55 + 74.1 * y).toFixed(2)}%)`;
+    const z = Math.round(y * 4) + 5; if (e.z !== z) e.style.zIndex = e.z = z;
+  });
+};
+function pasoG(t) {
+  const dt = Math.min(t - tG, 50); tG = t; giro += (meta - giro) * (quieto ? 1 : 1 - Math.exp(-dt / 130));
+  if (Math.abs(meta - giro) < .0008) giro = meta;
+  gira(); rafG = giro === meta ? 0 : requestAnimationFrame(pasoG);
 }
-portada();
+function portada() {
+  const v = (scrollY - pista.offsetTop) / hero.offsetHeight, s = v >= .32 ? 1 : 0;
+  /* en cada plato hay un descanso: la tabla solo gira entre uno y otro. Al entrar llega girando */
+  meta = s ? tramo(.78, 1.16, v) + tramo(1.48, 1.86, v) : -1.1;
+  if (meta !== giro && !rafG) { tG = performance.now(); rafG = requestAnimationFrame(pasoG); }
+  const n = Math.max(Math.round(meta), 0), p = s ? n + 1 : 0;
+  if (n !== sabor) { sabor = n; $$('.sab').forEach(x => [...x.children].forEach((e, i) => { e.classList.toggle('ya', i < n); e.classList.toggle('on', i === n); e.setAttribute('aria-hidden', i !== n); })); }
+  if (p === act) return; act = p;
+  slides.forEach((x, j) => { x.classList.toggle('active', j === s); x.classList.toggle('pasada', j < s); x.inert = j !== s; });
+  [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === p));
+}
+portada(); gira(); deMovil.addEventListener('change', gira);
+/* también se pasa deslizando hacia un lado, con el dedo o con el ratón */
 let hx = null, hy = 0;
+const suelta = (x, y) => { if (hx != null && Math.abs(x - hx) > 50 && Math.abs(x - hx) > Math.abs(y - hy) * 1.5) ir(Math.max(act + (x < hx ? 1 : -1), 0)); hx = null; };
 hero.addEventListener('touchstart', e => { hx = e.touches[0].clientX; hy = e.touches[0].clientY; }, { passive: true });
-hero.addEventListener('touchend', e => { const { clientX: x, clientY: y } = e.changedTouches[0]; if (hx != null && Math.abs(x - hx) > 60 && Math.abs(x - hx) > Math.abs(y - hy) * 1.5) ir(x < hx ? 1 : 0); hx = null; });
+hero.addEventListener('touchend', e => suelta(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+hero.addEventListener('mousedown', e => { hx = e.clientX; hy = e.clientY; }); addEventListener('mouseup', e => suelta(e.clientX, e.clientY));
 hero.addEventListener('dragstart', e => e.preventDefault());
 if (!quieto) hero.addEventListener('mousemove', e => {
   hero.style.setProperty('--mx', (e.clientX / innerWidth - .5) * -2); hero.style.setProperty('--my', (e.clientY / innerHeight - .5) * -2);

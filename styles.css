@@ -53,7 +53,7 @@ dialog:focus{outline:0}
 .menu-btn[aria-expanded=true] span:first-child{transform:translateY(4.5px) rotate(45deg)}.menu-btn[aria-expanded=true] span:last-child{transform:translateY(-4.5px) rotate(-45deg)}
 
 /* portada */
-.pista{--hh:max(100vh,600px);--hh:max(100svh,600px);height:calc(var(--hh)*2.8)}
+.pista{--hh:max(100vh,600px);--hh:max(100svh,600px);height:calc(var(--hh)*3.2)}
 .hero{position:sticky;top:min(0px,100vh - var(--hh));top:min(0px,100svh - var(--hh));height:var(--hh);background:#0d0d10;color:#fff;overflow:hidden;clip-path:polygon(0 0,100% 0,100% calc(100% - 62px),50% 100%,0 calc(100% - 62px))}
 .slide{position:absolute;inset:0;overflow:hidden;visibility:hidden;transform:translateX(100%);transition:transform .75s cubic-bezier(.7,0,.2,1),visibility 0s .75s}.slide.pasada{transform:translateX(-45%)}.s2{z-index:1}
 .slide.active{visibility:visible;transform:none;transition:transform .75s cubic-bezier(.7,0,.2,1)}
@@ -76,12 +76,15 @@ dialog:focus{outline:0}
 .dish>img{height:100%;width:auto;max-width:none;filter:drop-shadow(0 26px 22px #000a)}
 .active .dish>img{animation:dish .95s .35s var(--ease) both}
 @keyframes dish{from{opacity:0;transform:translateX(150px) scale(.88)}to{opacity:1;transform:none}}
-/* tabla de mármol pegada a la derecha */
-.tabla{position:absolute;z-index:2;right:0;top:calc(50% + 4px);translate:0 -50%;width:min(52vw,calc((var(--hh) - 200px)*1.087),860px);aspect-ratio:1/.92;border-radius:26px 0 0 26px;background:linear-gradient(115deg,#fff2,#fff0 34%,#0004),url(img/tabla.webp) center/cover;box-shadow:inset 2px 2px 0 #ffffff59,0 14px 0 #26262a,0 15px 0 #ffffff2e,0 44px 60px #000c}
-.em{position:absolute;width:51%;margin:0}.em img{width:100%;height:auto;opacity:0;transform:translate(45%,-26%) rotate(16deg) scale(1.18);transition:transform .75s cubic-bezier(.2,.9,.25,1.06),opacity .3s;filter:drop-shadow(0 14px 10px #000b)}
-.em figcaption{position:absolute;top:50%;left:108%;translate:0 -50%;font:700 clamp(24px,3vw,46px)/.98 "Oleo Script",cursive;color:var(--yel);white-space:nowrap;text-shadow:0 2px 10px #000c;opacity:0;transform:translateX(24px);transition:.45s .15s var(--ease)}
-.em.on img,.em.on figcaption{opacity:1;transform:none}.em.on figcaption{transition-delay:.3s}
-.e1{left:5%;top:3%}.e2{right:4%;top:30.5%}.e3{left:5%;top:56%}.e2 figcaption{left:auto;right:108%}.e2 img{transform:translate(45%,-26%) rotate(-14deg) scale(1.18)}
+/* tabla redonda de madera pegada a la derecha: gira al bajar */
+.mesa{--R:min(56vw,calc(var(--hh)*.92),900px);position:absolute;z-index:2;width:calc(var(--R)*2);height:calc(var(--R)*1.28);left:calc(100% - var(--R)*.82);top:calc(50% + 16px - var(--R)*.64);border-radius:50%;box-shadow:0 14px 0 -1px #5d3417,0 16px 0 #1c0e06,-6px 24px 26px #000b;user-select:none}
+.rueda{position:absolute;left:0;top:50%;width:100%;aspect-ratio:1;margin-top:-50%;border-radius:50%;background:url(img/tabla-madera.webp) center/100%;will-change:transform}
+.s2 .bg{transform:none;transition:none}.platos{position:absolute;inset:0;isolation:isolate}.pl{position:absolute;left:50%;top:50%;width:32.6%;height:auto;will-change:transform}
+.active .mesa{animation:mesa .9s .1s var(--ease) both}@keyframes mesa{from{opacity:0;transform:translateX(26%)}to{opacity:1;transform:none}}
+/* nombre de cada empanada */
+.sab{display:grid}.sab>*{grid-area:1/1;opacity:0;transform:translateY(34px);transition:opacity .28s,transform .5s var(--ease)}.sab>.ya{transform:translateY(-34px)}.sab>.on{opacity:1;transform:none;transition-delay:.12s}
+.s2 h2 b{justify-self:start;padding:.04em .12em .16em .03em;margin:-.04em 0 -.06em;font:700 clamp(80px,8.4vw,136px)/1.02 "Oleo Script",cursive;text-transform:none;letter-spacing:0;white-space:nowrap;background:linear-gradient(100deg,#ffd75a,#ffb81c 45%,#ff8a1f);-webkit-background-clip:text;background-clip:text;color:transparent;rotate:-3deg;transform-origin:0 50%}
+.s2 h2 .lg{align-self:center;font-size:clamp(52px,6vw,98px)}.s2 .txt p{margin:0}
 .script{position:absolute;left:-27%;top:9%;font:400 clamp(64px,8.6vw,138px)/1 Yellowtail,cursive;color:var(--yel);transform:rotate(-20deg);text-shadow:0 4px 14px #0009;padding:.1em .15em;white-space:nowrap;clip-path:inset(0 100% 0 0)}
 .wide .script{left:-4%;top:-5%;font-size:clamp(52px,6.4vw,104px);transform:rotate(-10deg)}
 .active .script{animation:wipe .75s .95s ease-in-out both}@keyframes wipe{to{clip-path:inset(0 -10% 0 0)}}
@@ -295,19 +298,21 @@ a[data-a-cuenta]{display:none}
  .month-p{gap:clamp(8px,2.6vw,20px);flex-wrap:nowrap}.month-e{font-size:clamp(23px,7.4vw,46px)}.month-p .btn{flex:none;min-height:44px;padding:0 clamp(9px,2.9vw,24px);font-size:clamp(12.5px,3.5vw,17px);letter-spacing:0}
  .month-i{padding:14px 14px 18px 0}.masc{width:104%;margin-left:-4%}
 }
-/* portada en el móvil: todo cabe en una pantalla */
+/* portada en el móvil: todo cabe en una pantalla y la tabla asoma por abajo */
 @media(max-width:760px){
- .s2 .txt{display:none}.s2 .copy h2{margin-bottom:14px}
- .tabla{top:auto;bottom:58px;translate:none;width:auto;aspect-ratio:auto;left:14px;height:calc(100% - 370px);border-radius:20px 0 0 20px}
- .em{width:auto;height:41%}.em img{height:100%;width:auto}.em figcaption{font-size:clamp(23px,7vw,34px)}.e1{top:0}.e2{top:29.5%}.e3{top:58%}
- .s2 .floats i:nth-child(-n+2){display:none}
+ .s2 .txt,.s2 .floats{display:none}.s2 .copy h2{margin:2px 0 10px}.s2 h2 b{justify-self:center;font-size:clamp(58px,19vw,86px);transform-origin:50% 50%}.s2 h2 .lg{font-size:clamp(42px,13.4vw,62px)}
 }
-@media(max-width:760px) and (max-height:700px){.copy,.copy.center{top:78px}.copy h1,.copy h2{font-size:clamp(34px,11vw,46px)}.txt{font-size:15px;line-height:1.4;margin-bottom:12px}.s1 .dish{height:calc(100% - 352px);bottom:44px}.tabla{height:calc(100% - 306px);bottom:50px}}
+@media(max-width:760px) and (max-height:700px){.copy{top:78px}.copy h1,.copy h2{font-size:clamp(34px,11vw,46px)}.txt{font-size:15px;line-height:1.4;margin-bottom:12px}.s1 .dish{height:calc(100% - 352px);bottom:44px}.s2 h2 b{font-size:58px}.s2 h2 .lg{font-size:44px}}
+@media(max-width:760px) and (orientation:portrait){
+ .mesa{--R:min(150vw,calc((var(--hh) - 322px)/.72));left:calc(50% - var(--R));top:calc(322px + max(0px,(var(--hh) - 700px)*.35));box-shadow:0 0 0 1px #0008,0 -10px 50px 4px #000b}
+ @keyframes mesa{from{opacity:0;transform:translateY(26%)}to{opacity:1;transform:none}}
+}
+@media(max-width:760px) and (max-height:700px) and (orientation:portrait){.mesa{--R:min(150vw,calc((var(--hh) - 274px)/.72));top:274px}}
 /* móvil tumbado */
 @media(orientation:landscape) and (max-height:500px){
  .pista{--hh:max(100vh,320px);--hh:max(100svh,320px)}
  .copy,.copy.center{left:5vw;right:auto;width:42vw;top:calc(50% + 22px);transform:translateY(-50%);text-align:left}.copy h1,.copy h2{font-size:clamp(28px,4.8vw,42px);margin:4px 0 10px}.copy .txt{display:none}.kick{font-size:15px}
  .s1 .dish{top:calc(50% + 20px);bottom:auto;left:auto;right:5vw;height:calc(100% - 130px);transform:translateY(-50%)}
- .tabla{top:80px;bottom:38px;left:auto;right:0;translate:none;width:49vw;height:auto;aspect-ratio:auto;border-radius:18px 0 0 18px}.em{width:auto;height:42%}.em img{height:100%;width:auto}.em figcaption{font-size:22px}.e1{top:0}.e2{top:29%}.e3{top:57%}
+ .mesa{--R:min(46vw,calc(var(--hh)*1.05));top:calc(50% + 24px - var(--R)*.64)}.s2 h2 b{font-size:62px}.s2 h2 .lg{font-size:40px}
  .floats{display:none}.dots{bottom:4px}
 }
