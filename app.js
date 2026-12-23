@@ -147,9 +147,16 @@ const PARADAS = [0, .62, 1.32, 2.02];
 /* seis platos: los tres sabores dos veces para que la tabla esté siempre llena. La tabla gira y los platos la siguen sin torcerse */
 $('.platos').innerHTML = Array.from({ length: 6 }, (_, k) => `<img class="pl" src="img/${EMPS[k % 3][0].replace('emp', 'plato')}.webp" width="720" height="600" alt="${k > 2 ? '' : EMPS[k][1]}">`).join('');
 const platos = $$('.pl');
-let act = -1, sabor = -1, giro = -1.1, meta = 0, rafG = 0, tG = 0;
+let act = -1, sabor = -1, giro = -1.1, meta = 0, rafG = 0, tG = 0, paso = 0;
+/* en móviles y tabletas la inercia del dedo se saltaría los platos: ahí se pasa plato a plato */
+const tactil = matchMedia('(pointer:coarse)').matches; document.documentElement.classList.toggle('tactil', tactil);
 PARADAS.forEach((_, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', i ? EMPS[i - 1][1] : 'Hamburguesa'); b.onclick = () => ir(i); dots.append(b); });
-const ir = i => scrollTo({ top: i > 0 ? pista.offsetTop + hero.offsetHeight * PARADAS[Math.min(i, 3)] : 0 });
+const ir = i => {
+  if (tactil) return plato(Math.min(i, 3));
+  scrollBy({ top: pista.getBoundingClientRect().top + hero.offsetHeight * PARADAS[Math.min(i, 3)] });
+};
+/* con el dedo: plato en el que está y cuánto se ha arrastrado hacia el siguiente */
+const plato = (n, lleva = 0) => { paso = n; muestraPlato(n ? 1 : 0, n ? Math.min(Math.max(n - 1 + lleva, 0), 2) : -1.1, n); };
 const tramo = (a, z, v) => { const t = Math.min(Math.max((v - a) / (z - a), 0), 1); return t * t * (3 - 2 * t); };
 const gira = () => {
   rueda.style.transform = `scaleY(.64) rotate(${60 * giro}deg)`;
@@ -165,23 +172,47 @@ function pasoG(t) {
   gira(); rafG = giro === meta ? 0 : requestAnimationFrame(pasoG);
 }
 function portada() {
-  const v = (scrollY - pista.offsetTop) / hero.offsetHeight, s = v >= .32 ? 1 : 0;
+  if (tactil) return;
+  const v = -pista.getBoundingClientRect().top / hero.offsetHeight, s = v >= .32 ? 1 : 0;
   /* en cada plato hay un descanso: la tabla solo gira entre uno y otro. Al entrar llega girando */
-  meta = s ? tramo(.78, 1.16, v) + tramo(1.48, 1.86, v) : -1.1;
+  const m = s ? tramo(.78, 1.16, v) + tramo(1.48, 1.86, v) : -1.1;
+  muestraPlato(s, m, s ? Math.max(Math.round(m), 0) + 1 : 0);
+}
+function muestraPlato(s, m, p) {
+  meta = m;
   if (meta !== giro && !rafG) { tG = performance.now(); rafG = requestAnimationFrame(pasoG); }
-  const n = Math.max(Math.round(meta), 0), p = s ? n + 1 : 0;
+  const n = Math.max(p - 1, 0);
   if (n !== sabor) { sabor = n; $$('.sab').forEach(x => [...x.children].forEach((e, i) => { e.classList.toggle('ya', i < n); e.classList.toggle('on', i === n); e.setAttribute('aria-hidden', i !== n); })); }
   if (p === act) return; act = p;
   slides.forEach((x, j) => { x.classList.toggle('active', j === s); x.classList.toggle('pasada', j < s); x.inert = j !== s; });
   [...dots.children].forEach((d, j) => d.setAttribute('aria-current', j === p));
 }
-portada(); gira();
-/* también se pasa deslizando hacia un lado, con el dedo o con el ratón */
-let hx = null, hy = 0;
-const suelta = (x, y) => { if (hx != null && Math.abs(x - hx) > 50 && Math.abs(x - hx) > Math.abs(y - hy) * 1.5) ir(Math.max(act + (x < hx ? 1 : -1), 0)); hx = null; };
-hero.addEventListener('touchstart', e => { hx = e.touches[0].clientX; hy = e.touches[0].clientY; }, { passive: true });
-hero.addEventListener('touchend', e => suelta(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
-hero.addEventListener('mousedown', e => { hx = e.clientX; hy = e.clientY; }); addEventListener('mouseup', e => suelta(e.clientX, e.clientY));
+tactil ? plato(0) : portada(); gira();
+/* con el dedo: hacia arriba o hacia un lado pasa de plato; en el último, la página ya baja normal */
+let dedo = null;
+hero.addEventListener('touchstart', e => { dedo = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, coge: null } : null; }, { passive: true });
+hero.addEventListener('touchmove', e => {
+  if (!dedo || dedo.coge === false) return;
+  const dx = dedo.x - e.touches[0].clientX, dy = dedo.y - e.touches[0].clientY;
+  if (dedo.coge === null) {
+    if (!dx && !dy) return;
+    dedo.lado = Math.abs(dx) > Math.abs(dy); const d = dedo.lado ? dx : dy, sigue = d > 0 ? (tactil ? paso : act) < 3 : (tactil ? paso : act) > 0;
+    dedo.coge = dedo.lado || (tactil && sigue && hero.getBoundingClientRect().top > -12);
+    if (!dedo.coge) return;
+  }
+  if (e.cancelable) e.preventDefault();
+  dedo.d = dedo.lado ? dx : dy;
+  if (tactil && paso) plato(paso, Math.max(Math.min(dedo.d / 320, .6), -.6));
+}, { passive: false });
+const sueltaDedo = () => {
+  if (dedo?.coge) { const n = tactil ? paso : act; ir(Math.min(Math.max(Math.abs(dedo.d) > 28 ? n + Math.sign(dedo.d) : n, 0), 3)); }
+  dedo = null;
+};
+hero.addEventListener('touchend', sueltaDedo); hero.addEventListener('touchcancel', sueltaDedo);
+/* con el ratón, arrastrando hacia un lado */
+let hx = null;
+hero.addEventListener('mousedown', e => { hx = e.clientX; });
+addEventListener('mouseup', e => { if (hx != null && Math.abs(e.clientX - hx) > 50) ir(Math.min(Math.max(act + (e.clientX < hx ? 1 : -1), 0), 3)); hx = null; });
 hero.addEventListener('dragstart', e => e.preventDefault());
 if (!quieto) hero.addEventListener('mousemove', e => {
   hero.style.setProperty('--mx', (e.clientX / innerWidth - .5) * -2); hero.style.setProperty('--my', (e.clientY / innerHeight - .5) * -2);
@@ -201,7 +232,7 @@ const vivo = new IntersectionObserver(es => es.forEach(e => e.target.classList.t
 $$('.hero,.month,.join').forEach(e => vivo.observe(e));
 /* con la web ya abierta se van bajando las fotos de abajo, para que estén listas al llegar */
 addEventListener('load', () => setTimeout(() => $$('img[loading=lazy]').forEach(i => i.loading = 'eager'), 200));
-addEventListener('scroll', alScroll, { passive: true }); addEventListener('resize', alScroll); alScroll();
+document.addEventListener('scroll', alScroll, { passive: true, capture: true }); addEventListener('resize', alScroll); alScroll();
 
 /* menú móvil */
 const nav = $('#nav'), mb = $('.menu-btn');
